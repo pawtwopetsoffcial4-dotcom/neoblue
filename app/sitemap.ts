@@ -39,9 +39,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(product.updatedAt || Date.now()).toISOString(),
       changeFrequency: 'weekly' as const,
       priority: 0.7,
-      ...(product.images?.[0] ? {
-        images: [product.images.find((img: string) => img.startsWith('http')) || `${baseUrl}${product.images[0]}`],
-      } : {}),
     }));
 
     // Extract unique categories dynamically from products and generate category paths
