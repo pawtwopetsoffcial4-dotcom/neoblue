@@ -23,7 +23,6 @@ export default function robots(): MetadataRoute.Robots {
           '/*?*filter=',
           '/*_rsc=*',
         ],
-        crawlDelay: 10,
       },
       {
         userAgent: [
