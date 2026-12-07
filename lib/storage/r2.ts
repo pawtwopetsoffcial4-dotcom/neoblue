@@ -27,7 +27,13 @@ export function getR2PublicBaseUrl(): string {
   ];
 
   for (const candidate of candidates) {
-    if (candidate && !candidate.includes('imagekit.io') && !candidate.includes('cloudinary.com')) {
+    if (
+      candidate &&
+      !candidate.includes('imagekit.io') &&
+      !candidate.includes('cloudinary.com') &&
+      !candidate.includes('YOUR_PUBLIC_ID') &&
+      !candidate.includes('your-bucket-id')
+    ) {
       return candidate.replace(/\/+$/, '');
     }
   }

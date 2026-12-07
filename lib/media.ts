@@ -23,14 +23,20 @@ function cleanEndpoint(raw?: string): string {
 const rawR2Endpoint = cleanEndpoint(process.env.NEXT_PUBLIC_R2_PUBLIC_URL);
 const rawCdnEndpoint = cleanEndpoint(process.env.NEXT_PUBLIC_CDN_URL_ENDPOINT);
 
-// Active Cloudflare R2 / CDN public base URL (ignores legacy ImageKit/Cloudinary endpoints)
+// Active Cloudflare R2 / CDN public base URL (ignores legacy ImageKit/Cloudinary and unedited placeholders)
+function isUsableCdnEndpoint(val: string): boolean {
+  return Boolean(
+    val &&
+    !val.includes('imagekit.io') &&
+    !val.includes('cloudinary.com') &&
+    !val.includes('YOUR_PUBLIC_ID') &&
+    !val.includes('your-bucket-id')
+  );
+}
+
 export const CDN_URL_ENDPOINT =
-  rawR2Endpoint ||
-  (rawCdnEndpoint &&
-  !rawCdnEndpoint.includes('imagekit.io') &&
-  !rawCdnEndpoint.includes('cloudinary.com')
-    ? rawCdnEndpoint
-    : '');
+  (isUsableCdnEndpoint(rawR2Endpoint) ? rawR2Endpoint : '') ||
+  (isUsableCdnEndpoint(rawCdnEndpoint) ? rawCdnEndpoint : '');
 
 const USE_CF_IMAGE_TRANSFORM =
   process.env.NEXT_PUBLIC_CF_IMAGE_TRANSFORM === 'true' &&
