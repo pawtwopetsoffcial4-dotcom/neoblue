@@ -7,6 +7,7 @@ import {
   Truck, Shield, Zap, ArrowLeft, Plus, Minus
 } from 'lucide-react';
 import { useCart } from '@/lib/hooks/useCart';
+import { getMediaUrl } from '@/lib/media';
 
 type ProductDetail = {
   _id: string;
@@ -115,7 +116,7 @@ export default function ComboDetailClient({ combo }: { combo: Combo }) {
             {/* Main image */}
             <div className="aspect-square rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
               <img
-                src={activeImage}
+                src={getMediaUrl(activeImage)}
                 alt={combo.name}
                 className="w-full h-full object-cover"
               />

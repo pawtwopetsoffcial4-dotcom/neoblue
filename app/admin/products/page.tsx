@@ -991,7 +991,7 @@ export default function AdminProductsPage() {
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
                     <p className="font-bold text-slate-900">Product Images</p>
-                    <p className="text-sm text-slate-500">Add, remove, or replace images with ImageKit.</p>
+                    <p className="text-sm text-slate-500">Add, remove, or replace images with Cloudflare R2.</p>
                   </div>
 
                   <ImageKitUploadWidget

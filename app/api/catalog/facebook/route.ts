@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import Product from '@/lib/models/Product';
+import { getMediaUrl } from '@/lib/media';
 
 const sanitizeXml = (str: string) => {
   if (!str) return '';
@@ -32,6 +33,12 @@ export async function GET(request: Request) {
       .lean();
 
     const siteUrl = 'https://neoblue.in';
+    const formatCatalogImageUrl = (url?: string) => {
+      const resolved = url ? getMediaUrl(url) : '';
+      if (!resolved) return `${siteUrl}/logo.png`;
+      if (resolved.startsWith('http://') || resolved.startsWith('https://')) return resolved;
+      return `${siteUrl}${resolved.startsWith('/') ? '' : '/'}${resolved}`;
+    };
 
     // CSV format for Meta Commerce Manager
     if (format === 'csv') {
@@ -62,9 +69,9 @@ export async function GET(request: Request) {
         const condition = 'new';
         const price = `${Number(product.price || 0).toFixed(2)} INR`;
         const link = `${siteUrl}/products/${id}`;
-        const mainImage = product.images?.[0] || `${siteUrl}/logo.png`;
+        const mainImage = formatCatalogImageUrl(product.images?.[0]);
         const additionalImages = Array.isArray(product.images) && product.images.length > 1
-          ? product.images.slice(1, 10).join(',')
+          ? product.images.slice(1, 10).map((img: string) => formatCatalogImageUrl(img)).join(',')
           : '';
         const brand = product.vendorId?.name || 'NeoBlue';
         const isPlants = product.category === 'Plants';
@@ -116,14 +123,8 @@ export async function GET(request: Request) {
         const availability = product.inStock ? 'in stock' : 'out of stock';
         const price = `${Number(product.price || 0).toFixed(2)} INR`;
         const link = `${siteUrl}/products/${id}`;
-        const formatImageUrl = (url?: string) => {
-          if (!url) return `${siteUrl}/logo.png`;
-          if (url.startsWith('http://') || url.startsWith('https://')) return url;
-          return `${siteUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-        };
-
         const rawMain = product.images?.[0];
-        const mainImage = formatImageUrl(rawMain);
+        const mainImage = formatCatalogImageUrl(rawMain);
         const brand = sanitizeXml(product.vendorId?.name || 'NeoBlue');
         const isPlants = product.category === 'Plants';
         const googleCat = isPlants ? 'Home &amp; Garden &gt; Plants' : 'Animals &amp; Pet Supplies &gt; Pet Supplies &gt; Fish Supplies';
@@ -133,7 +134,7 @@ export async function GET(request: Request) {
         const waterType = sanitizeXml(product.waterType || 'Freshwater');
 
         const additionalImageTags = Array.isArray(product.images) && product.images.length > 1
-          ? product.images.slice(1, 10).map((img: string) => `<g:additional_image_link>${sanitizeXml(formatImageUrl(img))}</g:additional_image_link>`).join('\n      ')
+          ? product.images.slice(1, 10).map((img: string) => `<g:additional_image_link>${sanitizeXml(formatCatalogImageUrl(img))}</g:additional_image_link>`).join('\n      ')
           : '';
 
         return `    <item>

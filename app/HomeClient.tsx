@@ -10,6 +10,7 @@ import {
 import ReviewStars from '@/app/components/ReviewStars';
 import type { MarketplaceProduct } from '@/lib/types/marketplace';
 import { PRODUCT_CATEGORIES, getCategoryImage } from '@/lib/catalog';
+import { getMediaUrl } from '@/lib/media';
 import { useMode } from '@/lib/hooks/useMode';
 import ProductCard from '@/app/components/ProductCard';
 import AnnouncementMarquee from '@/app/components/AnnouncementMarquee';
@@ -449,7 +450,7 @@ export default function NeoBlueMobileOptimized({
                 {bgImage ? (
                   <div className="absolute inset-0 overflow-hidden">
                     <Image
-                      src={bgImage}
+                      src={getMediaUrl(bgImage)}
                       alt={slide.title || 'NeoBlue Banner'}
                       fill
                       priority={index === 0}
@@ -457,6 +458,12 @@ export default function NeoBlueMobileOptimized({
                       className={`object-cover transition-transform duration-7000 ease-out ${
                         isActive ? 'scale-105' : 'scale-100'
                       }`}
+                      onError={(e) => {
+                        const fallback = mode === 'fishes' ? DEFAULT_HERO_SLIDES[1].bgImage : DEFAULT_HERO_SLIDES[2].bgImage;
+                        if (fallback && e.currentTarget.src !== fallback) {
+                          e.currentTarget.src = fallback;
+                        }
+                      }}
                     />
                   </div>
                 ) : (
@@ -553,11 +560,17 @@ export default function NeoBlueMobileOptimized({
                 >
                   <div className="relative w-15 h-15 rounded-full overflow-hidden border border-slate-200 bg-slate-50 transition-all duration-300 group-hover:scale-110 group-hover:border-slate-400 group-hover:shadow-md">
                     <Image 
-                      src={cat.image} 
+                      src={getMediaUrl(cat.image)} 
                       alt={cat.label} 
                       fill
                       sizes="60px"
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => {
+                        const fallback = getCategoryImage(cat.label);
+                        if (fallback && e.currentTarget.src !== fallback) {
+                          e.currentTarget.src = fallback;
+                        }
+                      }}
                     />
                   </div>
                   <span className="text-[10px] font-bold tracking-wide text-slate-700 group-hover:text-slate-900 transition-all duration-300">{cat.label}</span>
@@ -764,7 +777,7 @@ export default function NeoBlueMobileOptimized({
                 >
                   <div className="relative h-28 bg-slate-100 overflow-hidden">
                     {combo.coverImage ? (
-                      <img src={combo.coverImage} alt={combo.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      <img src={getMediaUrl(combo.coverImage)} alt={combo.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                     ) : (
                       <div className="flex items-center justify-center h-full">
                         <Package className="h-8 w-8 text-slate-300" />

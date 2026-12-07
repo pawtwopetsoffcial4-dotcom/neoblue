@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Inter_Tight, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { CDN_URL_ENDPOINT } from "@/lib/media";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import MobileDock from "./components/MobileDock";
@@ -101,12 +102,14 @@ export default function RootLayout({
       className={`${interSans.variable} ${interTight.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <link rel="preconnect" href="https://ik.imagekit.io" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
+        {CDN_URL_ENDPOINT && (
+          <>
+            <link rel="preconnect" href={CDN_URL_ENDPOINT} crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href={CDN_URL_ENDPOINT} />
+          </>
+        )}
         <link rel="preconnect" href="https://connect.facebook.net" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://ik.imagekit.io" />
-        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
         <link rel="dns-prefetch" href="https://connect.facebook.net" />
       </head>
       <body className="min-h-full flex flex-col pb-24 md:pb-0">

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { PRODUCT_CATEGORIES, PRODUCT_CATALOG, normalizeCategoryName } from '@/lib/catalog';
+import { getMediaUrl } from '@/lib/media';
 import StoreConfig, { 
   DEFAULT_HERO_SLIDES, 
   DEFAULT_FISHES_HERO_SLIDES, 
@@ -68,12 +69,25 @@ export async function GET() {
     const rawCategories: string[] = Array.isArray(payload.categories) && payload.categories.length ? payload.categories : PRODUCT_CATEGORIES;
     const filteredCategories = rawCategories.filter((c: string) => !excludedSet.has(normalizeCategoryName(c).toLowerCase()));
 
+    const resolveSlidesMedia = (slides: any[]) =>
+      slides.map((s) => (s?.bgImage ? { ...s, bgImage: getMediaUrl(s.bgImage) } : s));
+
+    const resolvedCategoryImages: Record<string, string> = {};
+    if (payload.categoryImages && typeof payload.categoryImages === 'object') {
+      for (const [k, v] of Object.entries(payload.categoryImages)) {
+        if (typeof v === 'string' && v) {
+          resolvedCategoryImages[k] = getMediaUrl(v);
+        }
+      }
+    }
+
     return NextResponse.json({
       ...DEFAULT_CONFIG_RESPONSE,
       ...rest,
-      heroSlides: Array.isArray(payload.heroSlides) && payload.heroSlides.length > 0 ? payload.heroSlides : DEFAULT_HERO_SLIDES,
-      heroSlidesFishes: Array.isArray(payload.heroSlidesFishes) && payload.heroSlidesFishes.length > 0 ? payload.heroSlidesFishes : DEFAULT_FISHES_HERO_SLIDES,
-      heroSlidesPlants: Array.isArray(payload.heroSlidesPlants) && payload.heroSlidesPlants.length > 0 ? payload.heroSlidesPlants : DEFAULT_PLANTS_HERO_SLIDES,
+      categoryImages: Object.keys(resolvedCategoryImages).length > 0 ? resolvedCategoryImages : payload.categoryImages,
+      heroSlides: Array.isArray(payload.heroSlides) && payload.heroSlides.length > 0 ? resolveSlidesMedia(payload.heroSlides) : DEFAULT_HERO_SLIDES,
+      heroSlidesFishes: Array.isArray(payload.heroSlidesFishes) && payload.heroSlidesFishes.length > 0 ? resolveSlidesMedia(payload.heroSlidesFishes) : DEFAULT_FISHES_HERO_SLIDES,
+      heroSlidesPlants: Array.isArray(payload.heroSlidesPlants) && payload.heroSlidesPlants.length > 0 ? resolveSlidesMedia(payload.heroSlidesPlants) : DEFAULT_PLANTS_HERO_SLIDES,
       facebookPixelId: payload.facebookPixelId || process.env.FACEBOOK_PIXEL_ID || process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || '1689531238818724',
       googleAnalyticsId: payload.googleAnalyticsId || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || process.env.GA_MEASUREMENT_ID || process.env.NEXT_PUBLIC_GA_ID || '',
       minOrderAmount: Math.min(149, Number(payload.minOrderAmount) || 149),

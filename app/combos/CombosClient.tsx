@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Package, ArrowRight, Tag, Star, ShoppingBag, Loader2 } from 'lucide-react';
+import { getMediaUrl } from '@/lib/media';
 
 type ComboProduct = {
   productId: {
@@ -117,7 +118,7 @@ export default function CombosClient() {
                   <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
                     {combo.coverImage ? (
                       <img
-                        src={combo.coverImage}
+                        src={getMediaUrl(combo.coverImage)}
                         alt={combo.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />

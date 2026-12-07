@@ -3,9 +3,20 @@
 import React, { useRef, useState } from 'react';
 import { Loader2, AlertCircle } from 'lucide-react';
 
-export interface ImageKitUploadWidgetProps {
+export interface MediaUploadResult {
+  info: {
+    secure_url: string;
+    url: string;
+    fileId?: string;
+    name?: string;
+    key?: string;
+    path?: string;
+  };
+}
+
+export interface MediaUploadWidgetProps {
   children: (props: { open: () => void; isUploading: boolean }) => React.ReactNode;
-  onSuccess?: (result: { info: { secure_url: string; url: string; fileId?: string; name?: string; key?: string; path?: string } }) => void;
+  onSuccess?: (result: MediaUploadResult) => void;
   onError?: (error: any) => void;
   onOpen?: () => void;
   onClose?: () => void;
@@ -22,15 +33,17 @@ export interface ImageKitUploadWidgetProps {
   };
 }
 
-export default function ImageKitUploadWidget({
+export type ImageKitUploadWidgetProps = MediaUploadWidgetProps;
+
+export default function MediaUploadWidget({
   children,
   onSuccess,
   onError,
   onOpen,
   onClose,
-  folder = '/neoblue',
+  folder = '/products',
   options = {},
-}: ImageKitUploadWidgetProps) {
+}: MediaUploadWidgetProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string>('');
@@ -39,10 +52,10 @@ export default function ImageKitUploadWidget({
   const resourceType = options?.resourceType || 'image';
   const isMultiple = Boolean(options?.multiple);
 
-  const acceptTypes = resourceType === 'video' 
-    ? 'video/*' 
-    : resourceType === 'auto' 
-      ? 'image/*,video/*' 
+  const acceptTypes = resourceType === 'video'
+    ? 'video/*'
+    : resourceType === 'auto'
+      ? 'image/*,video/*'
       : 'image/*';
 
   const triggerOpen = () => {
@@ -64,9 +77,8 @@ export default function ImageKitUploadWidget({
     setIsUploading(true);
     setErrorToast(null);
 
-    const maxAllowedSize = options?.maxFileSize || (resourceType === 'video' ? 50 * 1024 * 1024 : 15 * 1024 * 1024);
+    const maxAllowedSize = options?.maxFileSize || (resourceType === 'video' ? 100 * 1024 * 1024 : 15 * 1024 * 1024);
 
-    // Validate file sizes before uploading
     for (const file of Array.from(files)) {
       if (file.size > maxAllowedSize) {
         const sizeMb = (maxAllowedSize / (1024 * 1024)).toFixed(0);
@@ -80,78 +92,84 @@ export default function ImageKitUploadWidget({
     }
 
     try {
-      // 1. Fetch Auth parameters from /api/imagekit/auth
-      let authData: any = null;
-      try {
-        const authRes = await fetch('/api/imagekit/auth');
-        if (authRes.ok) {
-          authData = await authRes.json();
-        }
-      } catch (e) {
-        console.warn('Could not fetch ImageKit auth params, will use server-side upload fallback:', e);
-      }
-
-      const { token, expire, signature, publicKey } = authData || {};
-      const hasClientAuth = Boolean(signature && token && publicKey);
-
-      // 2. Upload file(s) sequentially
       const fileList = Array.from(files);
-      const targetFolder = folder.startsWith('/') ? folder : `/${folder}`;
+      const targetFolder = folder.replace(/^\/+/, '') || 'products';
 
       for (let i = 0; i < fileList.length; i++) {
         const file = fileList[i];
+        const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const contentType = file.type || (resourceType === 'video' ? 'video/mp4' : 'image/jpeg');
+
         setUploadProgress(
-          fileList.length > 1 
-            ? `Uploading ${i + 1} of ${fileList.length} (${file.name})...` 
+          fileList.length > 1
+            ? `Uploading ${i + 1} of ${fileList.length} (${file.name})...`
             : `Uploading ${file.name}...`
         );
 
         let uploadData: any = null;
 
-        // Try direct client-side upload if client auth params are available
-        if (hasClientAuth) {
-          try {
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('fileName', file.name.replace(/[^a-zA-Z0-9._-]/g, '_'));
-            formData.append('publicKey', publicKey);
-            formData.append('signature', signature);
-            formData.append('expire', String(expire));
-            formData.append('token', token);
-            formData.append('folder', targetFolder);
-            formData.append('useUniqueFileName', 'true');
+        // 1. Try direct browser-to-Cloudflare-R2 upload via presigned URL
+        try {
+          const presignRes = await fetch('/api/storage/presign', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileName: safeFileName,
+              contentType,
+              folder: targetFolder,
+              fileSize: file.size,
+            }),
+          });
 
-            const uploadRes = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
-              method: 'POST',
-              body: formData,
+          const presignData = await presignRes.json().catch(() => ({}));
+
+          if (presignRes.status === 503 || presignRes.status === 400) {
+            throw new Error(presignData?.error || 'Cloudflare R2 upload configuration error.');
+          }
+
+          if (presignRes.ok && presignData?.directUpload && presignData?.uploadUrl) {
+            const putRes = await fetch(presignData.uploadUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': contentType },
+              body: file,
             });
 
-            if (uploadRes.ok) {
-              uploadData = await uploadRes.json();
+            if (putRes.ok) {
+              uploadData = {
+                key: presignData.key,
+                fileId: presignData.key,
+                name: presignData.name || safeFileName,
+                url: presignData.publicUrl || presignData.url,
+                secure_url: presignData.publicUrl || presignData.secure_url,
+                filePath: presignData.filePath,
+              };
             } else {
-              const directErrText = await uploadRes.text().catch(() => '');
-              console.warn('Direct ImageKit client upload rejected:', directErrText, 'Falling back to server upload...');
+              console.warn('Direct R2 PUT upload returned HTTP', putRes.status, 'falling back to server upload...');
             }
-          } catch (directErr) {
-            console.warn('Direct ImageKit upload network error, falling back to server upload:', directErr);
           }
+        } catch (presignOrDirectErr: any) {
+          const msg = String(presignOrDirectErr?.message || '');
+          if (msg.includes('not configured') || msg.includes('maximum allowed') || msg.includes('allowed')) {
+            throw presignOrDirectErr;
+          }
+          console.warn('Direct R2 upload failed (likely CORS), falling back to server upload:', presignOrDirectErr);
         }
 
-        // Resilient Fallback: Upload via server-side endpoint (/api/imagekit/upload)
+        // 2. Fallback: upload via Next.js server route (/api/storage/upload) -> Cloudflare R2
         if (!uploadData) {
           const serverFormData = new FormData();
           serverFormData.append('file', file);
-          serverFormData.append('fileName', file.name.replace(/[^a-zA-Z0-9._-]/g, '_'));
+          serverFormData.append('fileName', safeFileName);
           serverFormData.append('folder', targetFolder);
 
-          const serverRes = await fetch('/api/imagekit/upload', {
+          const serverRes = await fetch('/api/storage/upload', {
             method: 'POST',
             body: serverFormData,
           });
 
           if (!serverRes.ok) {
             const serverErr = await serverRes.json().catch(() => ({}));
-            throw new Error(serverErr?.error || serverErr?.message || 'ImageKit upload failed.');
+            throw new Error(serverErr?.error || serverErr?.message || 'Cloudflare R2 upload failed.');
           }
 
           uploadData = await serverRes.json();
@@ -160,6 +178,10 @@ export default function ImageKitUploadWidget({
         const secureUrl = uploadData.url || uploadData.secure_url;
         const key = uploadData.key || uploadData.filePath?.replace(/^\/+/, '') || '';
 
+        if (!secureUrl) {
+          throw new Error('Upload succeeded but public CDN URL was not returned. Check NEXT_PUBLIC_R2_PUBLIC_URL.');
+        }
+
         if (onSuccess) {
           onSuccess({
             info: {
@@ -167,8 +189,8 @@ export default function ImageKitUploadWidget({
               path: key || secureUrl,
               secure_url: secureUrl,
               url: secureUrl,
-              fileId: uploadData.fileId,
-              name: uploadData.name,
+              fileId: uploadData.fileId || key,
+              name: uploadData.name || safeFileName,
             },
           });
         }
@@ -178,7 +200,7 @@ export default function ImageKitUploadWidget({
       setUploadProgress('');
       if (onClose) onClose();
     } catch (err: any) {
-      console.error('ImageKit upload error:', err);
+      console.error('Cloudflare R2 upload error:', err);
       const msg = err?.message || 'Upload failed. Please try again.';
       setErrorToast(msg);
       setIsUploading(false);
@@ -205,17 +227,17 @@ export default function ImageKitUploadWidget({
       {/* Uploading Status Overlay Toast */}
       {isUploading && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <Loader2 className="h-5 w-5 animate-spin text-blue-400 shrink-0" />
+          <Loader2 className="h-5 w-5 animate-spin text-orange-400 shrink-0" />
           <div className="text-xs">
             <p className="font-bold text-slate-100">{uploadProgress || 'Uploading media...'}</p>
-            <p className="text-[10px] text-slate-400">Powered by ImageKit.io</p>
+            <p className="text-[10px] text-slate-400">Powered by Cloudflare R2</p>
           </div>
         </div>
       )}
 
       {/* Error Toast */}
       {errorToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-rose-900/95 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-rose-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-rose-900/95 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-rose-700 animate-in fade-in slide-in-from-bottom-4 duration-200 max-w-sm">
           <AlertCircle className="h-5 w-5 text-rose-300 shrink-0" />
           <div className="text-xs">
             <p className="font-bold text-rose-100">Upload Error</p>
@@ -224,7 +246,7 @@ export default function ImageKitUploadWidget({
           <button
             type="button"
             onClick={() => setErrorToast(null)}
-            className="ml-2 text-rose-300 hover:text-white text-xs font-bold"
+            className="ml-2 text-rose-300 hover:text-white text-xs font-bold shrink-0"
           >
             ✕
           </button>
@@ -234,5 +256,5 @@ export default function ImageKitUploadWidget({
   );
 }
 
-// Export named alias for drop-in migration
-export { ImageKitUploadWidget as CldUploadWidget };
+// Preserve backward-compatible aliases across admin/vendor/orders pages
+export { MediaUploadWidget, MediaUploadWidget as ImageKitUploadWidget, MediaUploadWidget as CldUploadWidget };

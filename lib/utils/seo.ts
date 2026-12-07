@@ -1,3 +1,5 @@
+import { getMediaUrl } from '@/lib/media';
+
 const BASE_URL = 'https://neoblue.in';
 
 /**
@@ -21,17 +23,19 @@ export function resolveOgImageUrl(imageUrl: string | undefined | null): string |
  */
 export function getBestProductOgImage(images: string[] | undefined): string | null {
   if (!images || images.length === 0) return null;
-  
+
+  const resolvedImages = images.map((img) => getMediaUrl(img)).filter(Boolean);
+
   // Prefer the first absolute URL that is not a dead Cloudinary asset
-  const absoluteImage = images.find(
+  const absoluteImage = resolvedImages.find(
     (img) => (img.startsWith('http://') || img.startsWith('https://')) &&
       !img.includes('cloudinary.com') &&
       !img.includes('mqbrqnmlcjf7sj1qbld9')
   );
   if (absoluteImage) return absoluteImage;
-  
+
   // Fallback: resolve relative path or first image
-  const firstNonDead = images.find(
+  const firstNonDead = resolvedImages.find(
     (img) => !img.includes('cloudinary.com') && !img.includes('mqbrqnmlcjf7sj1qbld9')
   );
   return resolveOgImageUrl(firstNonDead || '/fishes_cat_cover/Guppies.jpeg');

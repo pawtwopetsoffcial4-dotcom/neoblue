@@ -1,6 +1,20 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
+const r2PublicUrl =
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+  process.env.NEXT_PUBLIC_CDN_URL_ENDPOINT ||
+  "";
+
+let r2Hostname: string | null = null;
+if (r2PublicUrl) {
+  try {
+    r2Hostname = new URL(r2PublicUrl).hostname;
+  } catch {
+    r2Hostname = null;
+  }
+}
+
 const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
@@ -8,6 +22,22 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
     remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '**.r2.dev',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.r2.cloudflarestorage.com',
+      },
+      ...(r2Hostname
+        ? [
+            {
+              protocol: 'https' as const,
+              hostname: r2Hostname,
+            },
+          ]
+        : []),
       {
         protocol: 'https',
         hostname: 'png.pngtree.com',

@@ -909,7 +909,7 @@ export default function VendorAddProductPage() {
                       setIsUploading(false);
                     }}
                     onError={() => {
-                      setUploadError('Image upload failed. Please verify ImageKit configuration.');
+                      setUploadError('Image upload failed. Please verify Cloudflare R2 configuration.');
                       setIsUploading(false);
                     }}
                   >
@@ -969,7 +969,7 @@ export default function VendorAddProductPage() {
                       setIsUploading(false);
                     }}
                     onError={() => {
-                      setUploadError('Video upload failed. Please verify ImageKit configuration.');
+                      setUploadError('Video upload failed. Please verify Cloudflare R2 configuration.');
                       setIsUploading(false);
                     }}
                   >

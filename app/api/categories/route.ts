@@ -4,6 +4,7 @@ import Product from '@/lib/models/Product';
 import StoreConfig from '@/lib/models/StoreConfig';
 import { createErrorResponse, createSuccessResponse, getTokenFromRequest, verifyToken } from '@/lib/utils/auth';
 import { getCategoryImage, PRODUCT_CATEGORIES, normalizeCategoryName } from '@/lib/catalog';
+import { getMediaUrl } from '@/lib/media';
 
 export const revalidate = 3600; // 1 hour edge cache
 
@@ -61,7 +62,7 @@ export async function GET(_request: NextRequest) {
       const isDead = typeof dbImg === 'string' && (dbImg.includes('cloudinary.com') || dbImg.includes('mqbrqnmlcjf7sj1qbld9'));
       return {
         name,
-        image: (!isDead && dbImg) ? dbImg : getCategoryImage(name),
+        image: (!isDead && dbImg) ? getMediaUrl(dbImg) : getCategoryImage(name),
       };
     });
 
