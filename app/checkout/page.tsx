@@ -413,7 +413,7 @@ function CheckoutPageContent() {
   const isSingleVendor = freeShippingInfo.isSingleVendor;
   const isFreeShippingEligible = freeShippingInfo.isEligible; // totalAmount >= 599 && isSingleVendor
 
-  // Above ₹149 mandatory shipping charge is ₹99 instead of vendor config rates (FREE if ₹599+ single vendor)
+  // Above ₹499 mandatory shipping charge is ₹99 instead of vendor config rates (FREE if ₹799+ single vendor)
   if (items.length > 0) {
     if (isFreeShippingEligible) {
       shippingAmount = 0;
@@ -425,6 +425,7 @@ function CheckoutPageContent() {
   }
 
   const orderTotal = totalAmount + shippingAmount;
+  const minOrderAmount = Number(storeConfig?.minOrderAmount) || 499;
 
   const handlePayNow = async () => {
     if (!user || user.role !== 'user') {
@@ -465,9 +466,8 @@ function CheckoutPageContent() {
       return;
     }
 
-    const MIN_ORDER_AMOUNT = 149;
-    if (totalAmount < MIN_ORDER_AMOUNT) {
-      alert(`Minimum order value is ₹${MIN_ORDER_AMOUNT} to place an order. Please add ₹${(MIN_ORDER_AMOUNT - totalAmount).toFixed(0)} more worth of items to your bag.`);
+    if (totalAmount < minOrderAmount) {
+      alert(`Minimum order value is ₹${minOrderAmount} to place an order. Please add ₹${(minOrderAmount - totalAmount).toFixed(0)} more worth of items to your bag.`);
       return;
     }
 
@@ -1306,13 +1306,13 @@ function CheckoutPageContent() {
                     </label>
                   </div>
 
-                  {totalAmount < 149 && (
+                  {totalAmount < minOrderAmount && (
                     <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-rose-900 text-xs">
                       <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
                       <div className="flex-1">
-                        <p className="font-extrabold text-sm text-rose-950">Minimum Order Value: ₹149</p>
+                        <p className="font-extrabold text-sm text-rose-950">Minimum Order Value: ₹{minOrderAmount}</p>
                         <p className="font-medium mt-0.5 text-rose-800">
-                          Your current subtotal is ₹{totalAmount.toFixed(2)}. Please add <strong>₹{(149 - totalAmount).toFixed(0)}</strong> more worth of items to place your order.
+                          Your current subtotal is ₹{totalAmount.toFixed(2)}. Please add <strong>₹{(minOrderAmount - totalAmount).toFixed(0)}</strong> more worth of items to place your order.
                         </p>
                         <Link
                           href="/products"
@@ -1326,7 +1326,7 @@ function CheckoutPageContent() {
 
                   <button
                     onClick={handlePayNow}
-                    disabled={isPaying || isFinalizing || items.length === 0 || isDeliveryBlocked || totalAmount < 149}
+                    disabled={isPaying || isFinalizing || items.length === 0 || isDeliveryBlocked || totalAmount < minOrderAmount}
                     className={`w-full h-14 rounded-2xl ${bgTheme} text-white font-bold text-lg ${bgThemeHover} transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-md ${shadowTheme} active:scale-[0.98]`}
                   >
                     {isPaying || isFinalizing ? (
@@ -1335,7 +1335,7 @@ function CheckoutPageContent() {
                         {isSavingAddress ? 'Saving address...' : isFinalizing ? 'Verifying payment...' : 'Processing...'}
                       </span>
                     ) : (
-                      <>{totalAmount < 149 ? `Add ₹${(149 - totalAmount).toFixed(0)} More to Order (Min ₹149)` : 'Checkout Securely'} <ArrowRight className="h-5 w-5" /></>
+                      <>{totalAmount < minOrderAmount ? `Add ₹${(minOrderAmount - totalAmount).toFixed(0)} More to Order (Min ₹${minOrderAmount})` : 'Checkout Securely'} <ArrowRight className="h-5 w-5" /></>
                     )}
                   </button>
                   

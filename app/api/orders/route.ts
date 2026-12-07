@@ -401,11 +401,7 @@ export async function POST(request: NextRequest) {
     }
 
     const storeConfig = await StoreConfig.findOne({}).lean();
-    let minOrderAmount = Number((storeConfig as any)?.minOrderAmount);
-    if (!minOrderAmount || minOrderAmount > 149) {
-      minOrderAmount = 149;
-      await StoreConfig.updateOne({}, { $set: { minOrderAmount: 149 } }).catch(() => {});
-    }
+    const minOrderAmount = Number((storeConfig as any)?.minOrderAmount) || 499;
 
     if (totalAmount < minOrderAmount) {
       return createErrorResponse(
