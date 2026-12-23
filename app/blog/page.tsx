@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import BlogClient from './BlogClient';
 
 export const metadata: Metadata = {
-  title: "NeoBlue Insights - Aquarium Fish Care, Setup & Guides",
-  description: "Learn how to care for your aquarium pets, set up aquascapes, manage water parameters, and breed freshwater fish with expert articles and insights from the NeoBlue team.",
+  title: "Aquarium Fish Care Guides & Setup Blog",
+  description: "Learn aquarium fish care, aquascaping setup, water parameters, and breeding tips with practical guides from the NeoBlue team in India.",
   keywords: ["aquarium fish care guide", "aquascaping setup tips", "fish breeding guides", "aquatic pets insights", "NeoBlue blog"],
   alternates: {
     canonical: 'https://neoblue.in/blog',

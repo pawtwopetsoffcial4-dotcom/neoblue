@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Truck, ShieldCheck, Clock, PackageCheck, AlertCircle, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: "Live Shipping Policy & DOA Guarantee: NeoBlue India",
+  title: "Live Fish Shipping Policy & DOA Rules",
   description: "Learn about NeoBlue live-arrival guarantee, insulated transit packaging, oxygenation process, and delivery timelines across India.",
   keywords: [
     "live fish shipping India",

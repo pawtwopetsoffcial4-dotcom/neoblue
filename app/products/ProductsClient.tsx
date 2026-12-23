@@ -941,7 +941,7 @@ function ProductsPageContent() {
                       {topSearchPreviews.map((p) => (
                         <Link
                           key={p._id}
-                          href={`/products/${p._id || (p as any).id}`}
+                          href={`/products/${p.slug || p._id || (p as any).id}`}
                           onClick={() => {
                             saveRecentSearch(searchTerm);
                             setIsSearchFocused(false);

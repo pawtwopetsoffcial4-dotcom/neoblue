@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     if (!blog) return {};
 
     return {
-      title: `${blog.seoTitle || blog.title} | NeoBlue Insights`,
+      title: blog.seoTitle || blog.title,
       description: blog.seoDescription || blog.excerpt,
       keywords: blog.keywords || [blog.title, 'aquarium', 'fish care', 'NeoBlue'],
       alternates: { canonical: `https://neoblue.in/blog/${slug}` },

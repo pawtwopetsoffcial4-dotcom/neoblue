@@ -49,7 +49,7 @@ async function getHomepageData() {
       await connectDB();
       const [productsRaw, combosRaw, configRaw] = await Promise.all([
         Product.find({ approvalStatus: 'approved', inStock: true })
-          .select('title category subcategory images price perPairPrice perPiecePrice inStock')
+          .select('title slug category subcategory images price perPairPrice perPiecePrice inStock')
           .sort({ createdAt: -1 })
           .limit(24)
           .lean()

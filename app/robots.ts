@@ -19,6 +19,8 @@ export default function robots(): MetadataRoute.Robots {
           '/vendor/',
           '/vendors/',
           '/hometest/',
+          '/wishlist/',
+          '/employee/login/',
           '/*?*search=',
           '/*?*filter=',
           '/*_rsc=*',

@@ -25,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Fetch all approved products (include out-of-stock so Google keeps them indexed)
     const products = await Product.find({ approvalStatus: 'approved' })
-      .select('_id title category images updatedAt')
+      .select('_id slug title category vendorId images updatedAt')
       .lean();
 
     // Track the most recent product update for static route lastModified
@@ -35,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     productRoutes = (products as any[]).map((product) => ({
-      url: `${baseUrl}/products/${product._id}`,
+      url: `${baseUrl}/products/${product.slug || product._id}`,
       lastModified: new Date(product.updatedAt || Date.now()).toISOString(),
       changeFrequency: 'weekly' as const,
       priority: 0.7,
@@ -62,20 +62,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     }));
 
-    // Fetch approved vendors with slug
+    // Fetch approved vendors with >= 1 approved product
+    const activeVendorIds = new Set(
+      (products as any[]).map((p) => String(p.vendorId || '')).filter(Boolean)
+    );
     const vendors = await User.find({ role: 'vendor', isApproved: true })
-      .select('slug updatedAt')
+      .select('_id slug updatedAt')
       .lean();
 
-    vendorRoutes = (vendors as any[]).map((vendor) => {
-      const slugVal = vendor.slug || vendor._id.toString();
-      return {
-        url: `${baseUrl}/shop/${slugVal}`,
-        lastModified: new Date(vendor.updatedAt || Date.now()).toISOString(),
-        changeFrequency: 'weekly' as const,
-        priority: 0.6,
-      };
-    });
+    vendorRoutes = (vendors as any[])
+      .filter((vendor) => activeVendorIds.has(String(vendor._id)))
+      .map((vendor) => {
+        const slugVal = vendor.slug || vendor._id.toString();
+        return {
+          url: `${baseUrl}/shop/${slugVal}`,
+          lastModified: new Date(vendor.updatedAt || Date.now()).toISOString(),
+          changeFrequency: 'weekly' as const,
+          priority: 0.6,
+        };
+      });
     // Fetch active combos
     const combos = await Combo.find({ isActive: true })
       .select('_id updatedAt')

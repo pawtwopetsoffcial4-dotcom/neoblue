@@ -6,7 +6,7 @@ import CategoriesClient from './CategoriesClient';
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: 'Aquarium Fish & Plant Categories - Browse Species | NeoBlue',
+  title: 'Aquarium Fish & Plant Categories',
   description: 'Explore our wide selection of live freshwater fish, saltwater invertebrates, aquarium plants, shrimp, and snails categorized by species and care parameters.',
   keywords: ['aquarium fish categories', 'aquatic species online', 'freshwater fish list', 'buy aquarium fish by type'],
   alternates: {

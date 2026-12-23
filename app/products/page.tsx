@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import ProductsClient from './ProductsClient';
 
 export const metadata: Metadata = {
-  title: "Buy Live Aquarium Fish & Plants Online: NeoBlue Shop",
+  title: "Buy Live Aquarium Fish & Plants Online",
   description: "Browse premium freshwater aquarium fish, shrimp, snails & live aquatic plants. Filter by species care specs with live-arrival guaranteed delivery.",
   keywords: [
     "aquarium fish shop online",

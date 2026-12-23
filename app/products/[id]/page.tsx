@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { cache } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Heart, Info } from 'lucide-react';
 import ShareButton from '@/app/components/ShareButton';
 import mongoose from 'mongoose';
@@ -20,13 +20,49 @@ type ProductDetailProps = {
 
 export const revalidate = 3600;
 
+const getProductBySlugOrId = cache(async (identifier: string) => {
+  const normalized = identifier.trim();
+  const slugCandidate = normalized.toLowerCase();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.warn('[ProductDetailPage] connectDB fallback:', err);
+  }
+
+  // 1. Lookup by slug first
+  const bySlug = (await Product.findOne({ slug: slugCandidate })
+    .populate('vendorId', 'name email logo slug')
+    .lean()
+    .maxTimeMS(3000)
+    .catch(() => null)) as any;
+
+  if (bySlug) {
+    return { dbProduct: bySlug, matchedById: false };
+  }
+
+  // 2. Fallback to 24-char MongoDB ObjectId (so old URLs redirect cleanly)
+  if (/^[a-f0-9]{24}$/i.test(normalized) && mongoose.Types.ObjectId.isValid(normalized)) {
+    const byId = (await Product.findById(normalized)
+      .populate('vendorId', 'name email logo slug')
+      .lean()
+      .maxTimeMS(3000)
+      .catch(() => null)) as any;
+
+    if (byId) {
+      return { dbProduct: byId, matchedById: true };
+    }
+  }
+
+  return { dbProduct: null, matchedById: false };
+});
+
 export async function generateStaticParams() {
   try {
     await connectDB();
     const products = await Product.find({ approvalStatus: 'approved' })
-      .select('_id')
+      .select('_id slug')
       .lean();
-    return products.map((p: any) => ({ id: p._id.toString() }));
+    return products.map((p: any) => ({ id: p.slug || p._id.toString() }));
   } catch {
     return [];
   }
@@ -34,20 +70,22 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: ProductDetailProps): Promise<Metadata> {
   const { id } = await params;
-  if (!mongoose.Types.ObjectId.isValid(id)) return {};
   try {
-    await connectDB();
-    const product = await Product.findById(id).lean() as any;
+    const { dbProduct: product } = await getProductBySlugOrId(id);
     if (!product) return {};
-    const productUrl = `https://neoblue.in/products/${product._id}`;
-    
-    // Highly optimized title within 55-60 chars (e.g. "Platinum white dumbo ear — Buy Live Online | NeoBlue")
+    const productUrl = `https://neoblue.in/products/${product.slug || product._id}`;
+
+    // Use seoTitle from DB when available; fall back to existing dynamic formula
     const scientificSnippet = product.scientific?.trim() ? `(${product.scientific.trim()}) ` : '';
-    const titleText = `${product.title.trim()} ${scientificSnippet}— Buy Live Online`;
-    
-    // Dynamic meta description containing key parameters to hook user and crawler attention
+    const titleText = product.seoTitle?.trim()
+      ? product.seoTitle.trim()
+      : `${product.title.trim()} ${scientificSnippet}— Buy Live Online`;
+
+    // Use seoDescription from DB when available; fall back to existing dynamic formula
     let truncatedDesc = '';
-    if (product.quickOverview) {
+    if (product.seoDescription?.trim()) {
+      truncatedDesc = product.seoDescription.trim();
+    } else if (product.quickOverview) {
       truncatedDesc = product.quickOverview.replace(/(\r\n|\n|\r)/gm, " ").slice(0, 155) + "...";
     } else {
       const priceText = product.price ? `₹${product.price}` : '';
@@ -109,44 +147,38 @@ export async function generateMetadata({ params }: ProductDetailProps): Promise<
 export default async function ProductDetailPage({ params }: ProductDetailProps) {
   const { id } = await params;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    notFound();
-  }
-
   let product: any = null;
   let reviews: any[] = [];
   let recommendations: any[] = [];
   let allProducts: any[] = [];
 
-  try {
-    await connectDB();
-  } catch (err) {
-    console.warn('[ProductDetailPage] connectDB fallback:', err);
-  }
-
-  // 1. Fetch Product
-  const dbProduct = (await Product.findById(id)
-    .populate('vendorId', 'name email logo slug')
-    .lean()
-    .maxTimeMS(3000)
-    .catch(() => null)) as any;
+  // 1. Fetch Product by slug first, then ObjectId fallback
+  const { dbProduct, matchedById } = await getProductBySlugOrId(id);
 
   if (!dbProduct) {
     notFound();
   }
 
+  // Redirect old 24-char ObjectId URLs permanently to the canonical slug URL
+  if (matchedById && dbProduct.slug) {
+    permanentRedirect(`/products/${dbProduct.slug}`);
+  }
+
+  const realProductId = dbProduct._id;
+
   // Normalize ObjectID fields to plain JSON
   product = JSON.parse(JSON.stringify(dbProduct));
+  const canonicalSegment = product.slug || String(product._id);
 
   // 2. Fetch Reviews, Recommendations, and Compatibility Candidates in parallel
   // Secondary queries are isolated so a failure in any of them will NEVER cause a 404 or page crash.
   const rawVendorId = dbProduct.vendorId?._id || dbProduct.vendorId;
 
   const [reviewsRes, recsRes, allProdsRes] = await Promise.allSettled([
-    Review.find({ productId: id }).sort({ createdAt: -1 }).limit(20).lean().maxTimeMS(2000),
+    Review.find({ productId: realProductId }).sort({ createdAt: -1 }).limit(20).lean().maxTimeMS(2000),
     rawVendorId
       ? Product.find({
-          _id: { $ne: id },
+          _id: { $ne: realProductId },
           vendorId: rawVendorId,
           approvalStatus: 'approved',
           inStock: true,
@@ -156,7 +188,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
           .lean()
           .maxTimeMS(2000)
       : Product.find({
-          _id: { $ne: id },
+          _id: { $ne: realProductId },
           category: dbProduct.category,
           approvalStatus: 'approved',
           inStock: true,
@@ -183,7 +215,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     } else {
       // If vendor has no other active products, try same category as fallback
       const catRecs = await Product.find({
-        _id: { $ne: id },
+        _id: { $ne: realProductId },
         category: dbProduct.category,
         approvalStatus: 'approved',
         inStock: true,
@@ -232,7 +264,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     },
     "offers": {
       "@type": "Offer",
-      "url": `https://neoblue.in/products/${product._id}`,
+      "url": `https://neoblue.in/products/${canonicalSegment}`,
       "priceCurrency": "INR",
       "price": product.price,
       "priceValidUntil": "2027-12-31",
@@ -245,10 +277,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
       "hasMerchantReturnPolicy": {
         "@type": "MerchantReturnPolicy",
         "applicableCountry": "IN",
-        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
-        "merchantReturnDays": 7,
-        "returnMethod": "https://schema.org/ReturnByMail",
-        "returnFees": "https://schema.org/FreeReturn"
+        "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"
       },
       "shippingDetails": {
         "@type": "OfferShippingDetails",
@@ -315,7 +344,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
         "@type": "ListItem",
         "position": 4,
         "name": product.title,
-        "item": `https://neoblue.in/products/${product._id}`
+        "item": `https://neoblue.in/products/${canonicalSegment}`
       }
     ]
   };
@@ -402,7 +431,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <ProductClientPage 
-          productId={id}
+          productId={String(realProductId)}
           initialProduct={product}
           initialReviews={reviews}
           initialRecommendations={recommendations}

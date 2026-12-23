@@ -29,6 +29,7 @@ import { getTrendingProducts, getNewArrivalProducts } from '@/lib/utils/productA
 /* ------------------------------------------------------------------ */
 type HeroCardProduct = {
   id: string;
+  slug?: string;
   title: string;
   price: number;
   img: string;
@@ -337,6 +338,7 @@ export default function NeoBlueMobileOptimized({
     () =>
       modeFilteredProducts.map((product) => ({
         id: product._id,
+        slug: product.slug,
         title: product.title,
         price: product.price,
         img: product.images?.[0] || DEFAULT_IMAGE,
@@ -373,6 +375,7 @@ export default function NeoBlueMobileOptimized({
       })
       .map((product) => ({
         id: product._id,
+        slug: product.slug,
         title: product.title,
         price: product.price,
         img: product.images?.[0] || DEFAULT_IMAGE,

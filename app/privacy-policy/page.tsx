@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy: Data Protection & Customer Security',
+  title: 'Privacy Policy & Customer Data Safety',
   description: 'Learn how NeoBlue securely collects, processes, and protects your personal and payment information.',
   alternates: {
     canonical: 'https://neoblue.in/privacy-policy',

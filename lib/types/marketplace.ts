@@ -1,6 +1,9 @@
 export type MarketplaceProduct = {
   _id: string;
   title: string;
+  slug?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   description: string;
   price: number;
   images: string[];

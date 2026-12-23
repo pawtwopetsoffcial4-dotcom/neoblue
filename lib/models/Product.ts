@@ -3,6 +3,9 @@ import { normalizeCategoryName } from '@/lib/catalog';
 
 export interface IProduct extends Document {
   title: string;
+  slug?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   description: string;
   price: number;
   images: string[];
@@ -90,6 +93,23 @@ const productSchema = new Schema<IProduct>(
     title: {
       type: String,
       required: [true, 'Please provide product title'],
+    },
+    slug: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      lowercase: true,
+    },
+    seoTitle: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    seoDescription: {
+      type: String,
+      default: '',
+      trim: true,
     },
     description: {
       type: String,
