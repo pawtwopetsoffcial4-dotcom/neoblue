@@ -14,6 +14,45 @@ const cashfreeEnv = process.env.CASHFREE_ENV === 'production' ? 'production' : '
 
 const getCashfreeBaseUrl = () => (cashfreeEnv === 'production' ? 'https://api.cashfree.com' : 'https://sandbox.cashfree.com');
 
+const buildOrderSummary = async (query: Record<string, string>, transactionId: string) => {
+  const populatedOrders = (await Order.find(query)
+    .populate('products.productId', 'title category')
+    .lean()) as any[];
+
+  let totalValue = 0;
+  let totalShipping = 0;
+  const items: Array<{
+    item_id: string;
+    item_name: string;
+    item_category: string;
+    price: number;
+    quantity: number;
+  }> = [];
+
+  for (const ord of populatedOrders) {
+    totalValue += Number(ord.totalAmount) || 0;
+    totalShipping += Number(ord.shippingAmount) || 0;
+    for (const line of ord.products || []) {
+      const prod = line.productId && typeof line.productId === 'object' ? line.productId : null;
+      items.push({
+        item_id: String(prod?._id || line.productId || ''),
+        item_name: String(prod?.title || 'Product'),
+        item_category: String(prod?.category || 'Aquatic'),
+        price: Math.round((Number(line.price) || 0) * 100) / 100,
+        quantity: Math.max(1, Math.floor(Number(line.quantity) || 1)),
+      });
+    }
+  }
+
+  return {
+    transaction_id: transactionId,
+    currency: 'INR',
+    value: Math.round(totalValue * 100) / 100,
+    shipping: Math.round(totalShipping * 100) / 100,
+    items,
+  };
+};
+
 export async function POST(request: NextRequest) {
   try {
     await connectDB();
@@ -90,10 +129,13 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      const orderSummary = await buildOrderSummary({ razorpayOrderId }, razorpayOrderId);
+
       return NextResponse.json({
         isPaid: true,
         orderId: razorpayOrderId,
         paymentId: razorpayPaymentId,
+        orderSummary,
         message: 'Payment verified and orders placed successfully',
       });
     }
@@ -199,12 +241,17 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const orderSummary = isPaid
+      ? await buildOrderSummary({ cashfreeOrderId: orderId }, orderId)
+      : null;
+
     return NextResponse.json({
       orderId,
       orderStatus: orderData.order_status,
       paymentStatus: orderData.order_status,
       cfPaymentId,
       isPaid,
+      ...(orderSummary ? { orderSummary } : {}),
     });
   } catch (error: any) {
     return createErrorResponse(error.message || 'Failed to verify Cashfree order', 500);

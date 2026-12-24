@@ -13,7 +13,8 @@ import type { MarketplaceProduct } from '@/lib/types/marketplace';
 import { getRegionFromState, checkFreeShippingEligibility } from '@/lib/utils/shipping';
 import { useMode } from '@/lib/hooks/useMode';
 import { decodeSharedCart, getShareableCartUrl, createShortShareCode, resolveSharedCartCode, buildShareableUrl, type SharedCartItem } from '@/lib/utils/cartShare';
-import { trackInitiateCheckout, trackPurchase } from '@/lib/fpixel';
+import { trackInitiateCheckout, event as trackMetaEvent } from '@/lib/fpixel';
+import { trackPurchase as trackGA4Purchase, type GA4ItemInput } from '@/lib/analytics';
 
 const PENDING_CASHFREE_CHECKOUT_KEY = 'pendingCashfreeCheckout';
 const PENDING_RAZORPAY_CHECKOUT_KEY = 'pendingRazorpayCheckout';
@@ -32,6 +33,7 @@ function CheckoutPageContent() {
   const productDetailsRef = useRef<Record<string, MarketplaceProduct>>({});
   productDetailsRef.current = productDetails;
   const fetchedProductIdsRef = useRef<Set<string>>(new Set());
+  const hasTrackedBeginCheckoutRef = useRef(false);
   const { mode } = useMode();
   const isPlants = mode === 'plants';
 
@@ -314,6 +316,13 @@ function CheckoutPageContent() {
           paymentStatus: string;
           cfPaymentId?: string | null;
           isPaid?: boolean;
+          orderSummary?: {
+            transaction_id: string;
+            currency: string;
+            value: number;
+            shipping: number;
+            items: GA4ItemInput[];
+          };
         }>(`/checkout/verify-order?orderId=${encodeURIComponent(cashfreeOrderId)}`);
 
         if (!verifyData?.isPaid) {
@@ -338,13 +347,24 @@ function CheckoutPageContent() {
           }
         }
 
-        trackPurchase({
-          orderId: cashfreeOrderId,
-          value: totalAmount || (verifyData as any)?.orderAmount || 0,
+        const fallbackItems = buildGa4Items();
+        const purchaseSummary = verifyData.orderSummary ?? {
+          transaction_id: cashfreeOrderId,
           currency: 'INR',
-          content_ids: items.map((i) => i.productId),
-          num_items: items.reduce((sum, item) => sum + item.quantity, 0),
+          value: orderTotal || totalAmount || 0,
+          shipping: shippingAmount || 0,
+          items: fallbackItems,
+        };
+
+        trackMetaEvent('Purchase', {
+          content_type: 'product',
+          content_ids: purchaseSummary.items.map((i) => i.item_id),
+          value: Number(purchaseSummary.value) || 0,
+          currency: 'INR',
+          num_items: purchaseSummary.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0) || 1,
+          order_id: purchaseSummary.transaction_id,
         });
+        trackGA4Purchase(purchaseSummary);
 
         localStorage.removeItem(PENDING_CASHFREE_CHECKOUT_KEY);
         clearCart();
@@ -360,17 +380,37 @@ function CheckoutPageContent() {
     finalizeCheckout();
   }, [searchParams, router, clearCart, isFinalizing]);
 
-  // Track Meta Pixel InitiateCheckout
+  const buildGa4Items = (): GA4ItemInput[] =>
+    items.map((item) => {
+      const rawId = String(item.productId || '');
+      const cleanId = rawId.includes('_pack_')
+        ? rawId.split('_pack_')[0]
+        : (rawId.includes('-pack-') ? rawId.split('-pack-')[0] : rawId);
+      const details = productDetailsRef.current[item.productId] || productDetailsRef.current[cleanId];
+      return {
+        item_id: cleanId || rawId,
+        item_name: item.title || details?.title || 'Product',
+        item_category: details?.category || 'Aquatic',
+        price: Number(item.price) || 0,
+        quantity: Number(item.quantity) || 1,
+      };
+    });
+
+  // Track Meta Pixel InitiateCheckout & GA4 begin_checkout once cart items are ready
   useEffect(() => {
-    if (items.length > 0) {
-      trackInitiateCheckout({
-        value: totalAmount,
-        currency: 'INR',
-        num_items: items.reduce((sum, item) => sum + item.quantity, 0),
-        content_ids: items.map((i) => i.productId),
-      });
-    }
-  }, []); // Run once on initial checkout mount
+    if (hasTrackedBeginCheckoutRef.current) return;
+    if (items.length === 0 || totalAmount <= 0) return;
+
+    hasTrackedBeginCheckoutRef.current = true;
+    const ga4Items = buildGa4Items();
+    trackInitiateCheckout({
+      value: Number(totalAmount) || 0,
+      currency: 'INR',
+      num_items: ga4Items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0),
+      content_ids: ga4Items.map((i) => i.item_id),
+      items: ga4Items,
+    });
+  }, [items, totalAmount, productDetails]);
 
   const cartQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -542,6 +582,12 @@ function CheckoutPageContent() {
           })
         );
 
+        const checkoutItemsSnapshot = buildGa4Items();
+        const checkoutShippingSnapshot = shippingAmount;
+        const checkoutTotalSnapshot =
+          Number(orderData.amountInRupees) ||
+          (Number(orderData.amount) > 0 ? Number(orderData.amount) / 100 : orderTotal);
+
         const options = {
           key: orderData.keyId || '',
           amount: orderData.amount, // in paise
@@ -568,6 +614,13 @@ function CheckoutPageContent() {
                 isPaid: boolean;
                 orderId: string;
                 paymentId: string;
+                orderSummary?: {
+                  transaction_id: string;
+                  currency: string;
+                  value: number;
+                  shipping: number;
+                  items: GA4ItemInput[];
+                };
                 message?: string;
               }>('/checkout/verify-order', {
                 method: 'POST',
@@ -581,13 +634,22 @@ function CheckoutPageContent() {
 
               if (verifyData?.isPaid) {
                 localStorage.removeItem(PENDING_RAZORPAY_CHECKOUT_KEY);
-                trackPurchase({
-                  orderId: response.razorpay_order_id,
-                  value: totalAmount,
+                const purchaseSummary = verifyData.orderSummary ?? {
+                  transaction_id: response.razorpay_order_id,
                   currency: 'INR',
-                  content_ids: items.map((i) => i.productId),
-                  num_items: items.reduce((sum, item) => sum + item.quantity, 0),
+                  value: checkoutTotalSnapshot,
+                  shipping: checkoutShippingSnapshot,
+                  items: checkoutItemsSnapshot,
+                };
+                trackMetaEvent('Purchase', {
+                  content_type: 'product',
+                  content_ids: purchaseSummary.items.map((i) => i.item_id),
+                  value: Number(purchaseSummary.value) || 0,
+                  currency: 'INR',
+                  num_items: purchaseSummary.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0) || 1,
+                  order_id: purchaseSummary.transaction_id,
                 });
+                trackGA4Purchase(purchaseSummary);
                 clearCart();
                 router.replace(`/orders?confirmed=true&order_id=${encodeURIComponent(response.razorpay_order_id)}`);
               } else {

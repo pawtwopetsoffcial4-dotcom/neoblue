@@ -1,3 +1,12 @@
+import {
+  trackAddToCart as trackGA4AddToCart,
+  trackBeginCheckout as trackGA4BeginCheckout,
+  trackPurchase as trackGA4Purchase,
+  trackSearch as trackGA4Search,
+  trackViewItem as trackGA4ViewItem,
+  type GA4ItemInput,
+} from '@/lib/analytics';
+
 export const FB_PIXEL_ID = process.env.FACEBOOK_PIXEL_ID || process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || '1689531238818724';
 
 declare global {
@@ -42,13 +51,16 @@ export const trackViewContent = ({
     currency,
   });
 
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('event', 'view_item', {
-      currency,
-      value: Number(price) || 0,
-      items: [{ item_id: id, item_name: name, item_category: category || 'Aquatic', price: Number(price) || 0 }],
-    });
-  }
+  trackGA4ViewItem(
+    {
+      item_id: id,
+      item_name: name,
+      item_category: category || 'Aquatic',
+      price: Number(price) || 0,
+      quantity: 1,
+    },
+    currency
+  );
 };
 
 export const trackAddToCart = ({
@@ -76,73 +88,94 @@ export const trackAddToCart = ({
     num_items: quantity,
   });
 
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('event', 'add_to_cart', {
-      currency,
-      value: (Number(price) || 0) * (Number(quantity) || 1),
-      items: [{ item_id: id, item_name: name, item_category: category || 'Aquatic', price: Number(price) || 0, quantity }],
-    });
-  }
+  trackGA4AddToCart(
+    {
+      item_id: id,
+      item_name: name,
+      item_category: category || 'Aquatic',
+      price: Number(price) || 0,
+      quantity: Number(quantity) || 1,
+    },
+    currency
+  );
 };
 
 export const trackInitiateCheckout = ({
   value,
+  shipping,
   currency = 'INR',
   num_items,
   content_ids,
+  items,
 }: {
   value: number;
+  shipping?: number;
   currency?: string;
   num_items?: number;
   content_ids?: string[];
+  items?: GA4ItemInput[];
 }) => {
+  const safeValue = Number(value) || 0;
+  const resolvedItems: GA4ItemInput[] =
+    items && items.length > 0
+      ? items
+      : (content_ids || []).map((id) => ({ item_id: id }));
+
   event('InitiateCheckout', {
-    value: Number(value) || 0,
+    value: safeValue,
     currency,
-    num_items: num_items || 1,
-    content_ids: content_ids || [],
+    num_items: num_items || resolvedItems.reduce((s, i) => s + (Number(i.quantity) || 1), 0) || 1,
+    content_ids: content_ids || resolvedItems.map((i) => i.item_id),
     content_type: 'product',
   });
 
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('event', 'begin_checkout', {
-      currency,
-      value: Number(value) || 0,
-      items: (content_ids || []).map((id) => ({ item_id: id })),
-    });
-  }
+  trackGA4BeginCheckout({
+    currency,
+    value: safeValue,
+    shipping,
+    items: resolvedItems,
+  });
 };
 
 export const trackPurchase = ({
   orderId,
   value,
+  shipping = 0,
   currency = 'INR',
   content_ids,
   num_items,
+  items,
 }: {
   orderId: string;
   value: number;
+  shipping?: number;
   currency?: string;
   content_ids?: string[];
   num_items?: number;
+  items?: GA4ItemInput[];
 }) => {
+  const safeValue = Number(value) || 0;
+  const resolvedItems: GA4ItemInput[] =
+    items && items.length > 0
+      ? items
+      : (content_ids || []).map((id) => ({ item_id: id }));
+
   event('Purchase', {
     content_type: 'product',
-    content_ids: content_ids || [],
-    value: Number(value) || 0,
+    content_ids: content_ids || resolvedItems.map((i) => i.item_id),
+    value: safeValue,
     currency,
-    num_items: num_items || 1,
+    num_items: num_items || resolvedItems.reduce((s, i) => s + (Number(i.quantity) || 1), 0) || 1,
     order_id: orderId,
   });
 
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('event', 'purchase', {
-      transaction_id: orderId,
-      value: Number(value) || 0,
-      currency,
-      items: (content_ids || []).map((id) => ({ item_id: id })),
-    });
-  }
+  trackGA4Purchase({
+    transaction_id: orderId,
+    currency,
+    value: safeValue,
+    shipping: Number(shipping) || 0,
+    items: resolvedItems,
+  });
 };
 
 export const trackSearch = ({ search_string }: { search_string: string }) => {
@@ -151,9 +184,5 @@ export const trackSearch = ({ search_string }: { search_string: string }) => {
     search_string,
   });
 
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('event', 'search', {
-      search_term: search_string,
-    });
-  }
+  trackGA4Search(search_string);
 };
