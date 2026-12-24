@@ -5,6 +5,8 @@ import BlogTag from '@/lib/models/BlogTag';
 import { createErrorResponse, createSuccessResponse, getTokenFromRequest, verifyToken } from '@/lib/utils/auth';
 import { NextRequest } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+
 const slugify = (value: string) =>
   value
     .toLowerCase()
@@ -50,7 +52,11 @@ export async function GET(request: NextRequest) {
     // Access control
     if (!isAdmin) {
       query.isPublished = true;
-      query.publishedAt = { $lte: new Date() };
+      query.$or = [
+        { publishedAt: { $lte: new Date() } },
+        { publishedAt: null },
+        { publishedAt: { $exists: false } },
+      ];
     } else if (published === 'true') {
       query.isPublished = true;
     } else if (published === 'false') {

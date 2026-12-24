@@ -85,8 +85,9 @@ export function useBlogs(options: UseBlogsOptions = {}) {
         throw new Error(data.error || 'Failed to fetch blogs');
       }
 
-      setBlogs(data.data.blogs);
-      setPagination(data.data.pagination);
+      const payload = data?.data ?? data;
+      setBlogs(Array.isArray(payload?.blogs) ? payload.blogs : []);
+      setPagination(payload?.pagination ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
     } finally {
@@ -117,7 +118,8 @@ export function useCategories() {
           throw new Error(data.error || 'Failed to fetch categories');
         }
 
-        setCategories(data.data.categories);
+        const payload = data?.data ?? data;
+        setCategories(Array.isArray(payload?.categories) ? payload.categories : []);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'An error occurred');
       } finally {
@@ -147,7 +149,8 @@ export function useTags() {
           throw new Error(data.error || 'Failed to fetch tags');
         }
 
-        setTags(data.data.tags);
+        const payload = data?.data ?? data;
+        setTags(Array.isArray(payload?.tags) ? payload.tags : []);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'An error occurred');
       } finally {

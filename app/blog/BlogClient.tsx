@@ -20,7 +20,7 @@ function BlogPageContent() {
   const search = searchParams.get('search') || undefined;
   const sortBy = (searchParams.get('sortBy') || 'latest') as any;
 
-  const { blogs, pagination, loading } = useBlogs({
+  const { blogs, pagination, loading, error } = useBlogs({
     page,
     limit: 12,
     category,
@@ -111,8 +111,16 @@ function BlogPageContent() {
               </div>
             )}
 
+            {/* Error State */}
+            {!loading && error && (
+              <div className="bg-rose-50 rounded-2xl border border-rose-200 p-8 text-center shadow-sm animate-fade-in-up mb-6">
+                <h3 className="text-lg font-bold text-rose-900 mb-1">Could not load articles</h3>
+                <p className="text-sm text-rose-700 font-medium">{error}</p>
+              </div>
+            )}
+
             {/* Empty State */}
-            {!loading && blogs.length === 0 && (
+            {!loading && !error && blogs.length === 0 && (
               <div className="bg-white rounded-2xl border border-slate-100 p-10 sm:p-16 text-center shadow-sm animate-fade-in-up">
                 <div className="flex items-center justify-center w-16 h-16 mx-auto rounded-full bg-slate-50 text-slate-400 mb-5">
                   <svg
