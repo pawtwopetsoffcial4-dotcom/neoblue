@@ -4,6 +4,7 @@ import Product from '@/lib/models/Product';
 import Blog from '@/lib/models/Blog';
 import User from '@/lib/models/User';
 import Combo from '@/lib/models/Combo';
+import { getProductUrl } from '@/lib/utils/seo';
 
 const toSlug = (value: string) => 
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -35,7 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     productRoutes = (products as any[]).map((product) => ({
-      url: `${baseUrl}/products/${product.slug || product._id}`,
+      url: getProductUrl(product),
       lastModified: new Date(product.updatedAt || Date.now()).toISOString(),
       changeFrequency: 'weekly' as const,
       priority: 0.7,

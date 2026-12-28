@@ -5,6 +5,7 @@ import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import { getCategoryImage } from '@/lib/catalog';
 import { optimizeImage } from '@/lib/imagekit';
+import { getProductHref } from '@/lib/utils/seo';
 
 interface ProductCardProps {
   product: any;
@@ -93,7 +94,7 @@ const ProductCard = React.memo(function ProductCard({ product, idx = 0, classNam
   return (
     <Link
       ref={cardRef}
-      href={`/products/${product.slug || product._id || product.id}`}
+      href={getProductHref(product)}
       prefetch={false}
       style={{ animationDelay: `${idx * 45}ms` }}
       className={`group flex flex-col overflow-hidden rounded-[20px] sm:rounded-[24px] bg-white border border-slate-100 hover:-translate-y-1.5 transition-all duration-500 animate-fade-in-up ${theme.hoverBorder} ${theme.hoverShadow} ${className}`}

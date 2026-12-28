@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import Product from '@/lib/models/Product';
 import { getMediaUrl } from '@/lib/media';
+import { getProductUrl } from '@/lib/utils/seo';
 
 const sanitizeXml = (str: string) => {
   if (!str) return '';
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
         const availability = product.inStock ? 'in stock' : 'out of stock';
         const condition = 'new';
         const price = `${Number(product.price || 0).toFixed(2)} INR`;
-        const link = `${siteUrl}/products/${id}`;
+        const link = getProductUrl(product);
         const mainImage = formatCatalogImageUrl(product.images?.[0]);
         const additionalImages = Array.isArray(product.images) && product.images.length > 1
           ? product.images.slice(1, 10).map((img: string) => formatCatalogImageUrl(img)).join(',')
@@ -122,7 +123,7 @@ export async function GET(request: Request) {
         );
         const availability = product.inStock ? 'in stock' : 'out of stock';
         const price = `${Number(product.price || 0).toFixed(2)} INR`;
-        const link = `${siteUrl}/products/${id}`;
+        const link = getProductUrl(product);
         const rawMain = product.images?.[0];
         const mainImage = formatCatalogImageUrl(rawMain);
         const brand = sanitizeXml(product.vendorId?.name || 'NeoBlue');

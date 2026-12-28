@@ -7,7 +7,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/utils/auth';
 export const dynamic = 'force-dynamic';
 
 const CART_PRODUCT_FIELDS =
-  'title price images category waterType scientific perPairPrice weightPerPiece originalPrice discountPercentage inStock vendorId';
+  'title slug price images category waterType scientific perPairPrice weightPerPiece originalPrice discountPercentage inStock vendorId';
 
 export async function POST(request: NextRequest) {
   try {
@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
 
         return {
           productId: itemKey,
+          slug: prod.slug,
           title: prod.title,
           price: itemPrice,
           image: prod.images?.[0] ?? item.image ?? '/illustrations/placeholder.png',

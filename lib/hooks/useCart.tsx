@@ -70,6 +70,7 @@ export function createCartItemFromProduct(
 
   return {
     productId: itemKey,
+    slug: product.slug,
     title: product.title,
     price: itemPrice,
     image: product.images?.[0] ?? '/illustrations/placeholder.png',
@@ -90,6 +91,7 @@ export function createCartItemFromProduct(
 
 export type CartItem = {
   productId: string;
+  slug?: string;
   title: string;
   price: number;
   image: string;

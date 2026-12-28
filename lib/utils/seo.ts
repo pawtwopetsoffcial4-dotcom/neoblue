@@ -2,6 +2,33 @@ import { getMediaUrl } from '@/lib/media';
 
 const BASE_URL = 'https://neoblue.in';
 
+export type ProductUrlInput = {
+  slug?: string | null;
+  _id?: string | { toString(): string } | null;
+  id?: string | null;
+  productId?: string | null;
+};
+
+/**
+ * Returns the canonical relative product path (/products/<slug>),
+ * safely falling back to _id / id only when slug is genuinely empty.
+ */
+export function getProductHref(product?: ProductUrlInput | null): string {
+  const slug = typeof product?.slug === 'string' ? product.slug.trim() : '';
+  if (slug) return `/products/${encodeURIComponent(slug)}`;
+
+  const rawId = product?._id ?? product?.id ?? product?.productId ?? '';
+  const idStr = rawId ? String(rawId).trim() : '';
+  return idStr ? `/products/${encodeURIComponent(idStr)}` : '/products';
+}
+
+/**
+ * Returns the full absolute canonical product URL (https://neoblue.in/products/<slug>).
+ */
+export function getProductUrl(product?: ProductUrlInput | null): string {
+  return `${BASE_URL}${getProductHref(product)}`;
+}
+
 /**
  * Ensures an image URL is absolute and suitable for OG/social sharing.
  * - If it's already an absolute URL (https://...), returns as-is.
@@ -109,6 +136,7 @@ export function buildCollectionPageJsonLd(opts: {
   url: string;
   products: Array<{
     _id: string;
+    slug?: string;
     title: string;
     price: number;
     images?: string[];
@@ -129,7 +157,7 @@ export function buildCollectionPageJsonLd(opts: {
         item: {
           '@type': 'Product',
           name: product.title,
-          url: `${BASE_URL}/products/${product._id}`,
+          url: getProductUrl(product),
           image: getBestProductOgImage(product.images),
           offers: {
             '@type': 'Offer',

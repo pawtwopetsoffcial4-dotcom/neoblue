@@ -23,6 +23,7 @@ type UserOrder = {
   products: Array<{
     productId: {
       _id: string;
+      slug?: string;
       title: string;
       price: number;
     };

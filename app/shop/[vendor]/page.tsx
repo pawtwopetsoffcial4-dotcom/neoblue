@@ -110,9 +110,10 @@ export default async function ShopPage({ params }: Props) {
     );
   }
 
-  // Fetch products for this vendor
+  // Fetch approved products for this vendor
   const products = await Product.find({ 
-    vendorId: vendor._id
+    vendorId: vendor._id,
+    approvalStatus: 'approved',
   }).lean();
 
   // Safely serialize MongoDB documents to plain JSON for client component serialization compatibility

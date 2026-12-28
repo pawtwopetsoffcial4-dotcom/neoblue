@@ -7,6 +7,7 @@ import { Heart, ShoppingBag, Trash2, ArrowRight, Sparkles, PackageOpen, Loader2 
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import { useCart } from '@/lib/hooks/useCart';
 import type { MarketplaceProduct } from '@/lib/types/marketplace';
+import { getProductHref } from '@/lib/utils/seo';
 
 export default function WishlistPage() {
   const { wishlistIds, removeFromWishlist, isLoaded } = useWishlist();
@@ -104,7 +105,7 @@ export default function WishlistPage() {
                 <div>
                   {/* Image Container */}
                   <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-slate-100 mb-3">
-                    <Link href={`/products/${product._id}`}>
+                    <Link href={getProductHref(product)}>
                       <Image
                         src={product.images?.[0] || '/logo.png'}
                         alt={product.title}
@@ -139,7 +140,7 @@ export default function WishlistPage() {
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                     {product.category}
                   </span>
-                  <Link href={`/products/${product._id}`}>
+                  <Link href={getProductHref(product)}>
                     <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-2 mt-0.5 leading-snug">
                       {product.title}
                     </h3>

@@ -8,7 +8,7 @@ import { connectDB } from '@/lib/db';
 import Product from '@/lib/models/Product';
 import Review from '@/lib/models/Review';
 import type { Metadata } from 'next';
-import { getBestProductOgImage } from '@/lib/utils/seo';
+import { getBestProductOgImage, getProductUrl } from '@/lib/utils/seo';
 import ProductClientPage from './ProductClientPage';
 
 const toSlug = (value: string) =>
@@ -73,7 +73,7 @@ export async function generateMetadata({ params }: ProductDetailProps): Promise<
   try {
     const { dbProduct: product } = await getProductBySlugOrId(id);
     if (!product) return {};
-    const productUrl = `https://neoblue.in/products/${product.slug || product._id}`;
+    const productUrl = getProductUrl(product);
 
     // Use seoTitle from DB when available; fall back to existing dynamic formula
     const scientificSnippet = product.scientific?.trim() ? `(${product.scientific.trim()}) ` : '';
@@ -168,7 +168,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
 
   // Normalize ObjectID fields to plain JSON
   product = JSON.parse(JSON.stringify(dbProduct));
-  const canonicalSegment = product.slug || String(product._id);
+  const productUrl = getProductUrl(product);
 
   // 2. Fetch Reviews, Recommendations, and Compatibility Candidates in parallel
   // Secondary queries are isolated so a failure in any of them will NEVER cause a 404 or page crash.
@@ -264,7 +264,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
     },
     "offers": {
       "@type": "Offer",
-      "url": `https://neoblue.in/products/${canonicalSegment}`,
+      "url": productUrl,
       "priceCurrency": "INR",
       "price": product.price,
       "priceValidUntil": "2027-12-31",
@@ -344,7 +344,7 @@ export default async function ProductDetailPage({ params }: ProductDetailProps) 
         "@type": "ListItem",
         "position": 4,
         "name": product.title,
-        "item": `https://neoblue.in/products/${canonicalSegment}`
+        "item": productUrl
       }
     ]
   };

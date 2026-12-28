@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const order = await Order.findById(id)
       .populate('userId', 'name email')
       .populate('vendorId', 'name email')
-      .populate('products.productId', 'title price');
+      .populate('products.productId', 'title slug price');
 
     if (!order) {
       return createErrorResponse('Order not found', 404);

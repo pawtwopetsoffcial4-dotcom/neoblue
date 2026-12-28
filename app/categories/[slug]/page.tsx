@@ -44,7 +44,7 @@ const getCategoryData = cache(async (slug: string) => {
       }
 
       return await Product.find(filter)
-        .select('title category subcategory waterType scientific rating reviewsCount price images perPairPrice perPiecePrice inStock')
+        .select('title slug category subcategory waterType scientific rating reviewsCount price images perPairPrice perPiecePrice inStock')
         .limit(48)
         .lean()
         .maxTimeMS(2000);

@@ -18,6 +18,7 @@ import ProductCard from '@/app/components/ProductCard';
 import { getSubcategoriesForCategory } from '@/lib/catalog';
 import { useMode } from '@/lib/hooks/useMode';
 import { calculateTrendingScore } from '@/lib/utils/productAlgorithm';
+import { getProductHref } from '@/lib/utils/seo';
 
 const formatPrice = (price: number) => `₹${price}`;
 
@@ -941,7 +942,7 @@ function ProductsPageContent() {
                       {topSearchPreviews.map((p) => (
                         <Link
                           key={p._id}
-                          href={`/products/${p.slug || p._id || (p as any).id}`}
+                          href={getProductHref(p)}
                           onClick={() => {
                             saveRecentSearch(searchTerm);
                             setIsSearchFocused(false);

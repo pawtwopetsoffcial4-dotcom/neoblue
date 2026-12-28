@@ -8,12 +8,14 @@ import type { MarketplaceProduct } from '@/lib/types/marketplace';
 import { PRODUCT_CATEGORIES, getCategoryImage } from '@/lib/catalog';
 import { useMode } from '@/lib/hooks/useMode';
 import ComingSoonPlants from '@/app/components/ComingSoonPlants';
+import { getProductHref } from '@/lib/utils/seo';
 
 /* ------------------------------------------------------------------ */
 /* HELPERS                                                             */
 /* ------------------------------------------------------------------ */
 type HeroCardProduct = {
   id: string;
+  slug?: string;
   title: string;
   price: number;
   img: string;
@@ -65,7 +67,7 @@ function ProductCard({ product, mode, index = 0 }: { product: HeroCardProduct; m
       className={`group relative flex flex-col h-full rounded-2xl bg-white border border-slate-200/80 p-2.5 md:p-3 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden animate-fade-in-up hover:-translate-y-1 ${hoverBorder}`}
     >
       {/* Inner Image Frame */}
-      <Link href={`/products/${product.id}`} className="relative block aspect-square w-full rounded-xl overflow-hidden bg-slate-50 mb-2.5 border border-slate-100">
+      <Link href={getProductHref(product)} className="relative block aspect-square w-full rounded-xl overflow-hidden bg-slate-50 mb-2.5 border border-slate-100">
         <Image
           src={product.img}
           alt={product.title}
@@ -94,7 +96,7 @@ function ProductCard({ product, mode, index = 0 }: { product: HeroCardProduct; m
             {product.category}
           </span>
 
-          <Link href={`/products/${product.id}`} className="block">
+          <Link href={getProductHref(product)} className="block">
             <h3 className="text-xs md:text-sm font-extrabold text-slate-900 truncate leading-tight group-hover:text-blue-600 transition-colors" title={product.title}>
               {product.title}
             </h3>
@@ -117,7 +119,7 @@ function ProductCard({ product, mode, index = 0 }: { product: HeroCardProduct; m
           </div>
 
           <Link
-            href={`/products/${product.id}`}
+            href={getProductHref(product)}
             className={`inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl border text-xs font-black uppercase tracking-wider transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${btnStyle}`}
           >
             <span>+ ADD</span>
@@ -273,7 +275,7 @@ function HeroProductCarousel({ products, mode }: { products: HeroCardProduct[]; 
           {displayProducts.map((p, i) => (
             <Link
               key={p.id}
-              href={`/products/${p.id}`}
+              href={getProductHref(p)}
               className={`absolute inset-0 rounded-[28px] overflow-hidden bg-white shadow-2xl border border-slate-100 transition-all duration-500 ease-out ${
                 i === activeIdx
                   ? 'opacity-100 translate-y-0 scale-100 z-10'
@@ -491,6 +493,7 @@ export default function HomeTestClient() {
   const cards = useMemo<HeroCardProduct[]>(() =>
     modeFilteredProducts.map(p => ({
       id: p._id,
+      slug: p.slug,
       title: p.title,
       price: p.price,
       img: p.images?.[0] || DEFAULT_IMAGE,

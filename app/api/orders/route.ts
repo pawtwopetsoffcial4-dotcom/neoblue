@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
     const orders = await Order.find(query)
       .populate('userId', 'name email phone')
       .populate('vendorId', 'name email')
-      .populate('products.productId', 'title price')
+      .populate('products.productId', 'title slug price')
       .sort({ createdAt: -1 });
 
     return createSuccessResponse({ orders });

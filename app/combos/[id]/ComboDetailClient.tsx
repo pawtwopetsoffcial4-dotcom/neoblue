@@ -8,9 +8,11 @@ import {
 } from 'lucide-react';
 import { useCart } from '@/lib/hooks/useCart';
 import { getMediaUrl } from '@/lib/media';
+import { getProductHref } from '@/lib/utils/seo';
 
 type ProductDetail = {
   _id: string;
+  slug?: string;
   title: string;
   price: number;
   images: string[];
@@ -222,7 +224,7 @@ export default function ComboDetailClient({ combo }: { combo: Combo }) {
                   return (
                     <Link
                       key={i}
-                      href={`/products/${p._id}`}
+                      href={getProductHref(p)}
                       className="flex items-center gap-3 bg-white rounded-xl border border-slate-100 p-3 hover:border-blue-200 hover:shadow-sm transition-all group"
                     >
                       <div className="h-12 w-12 rounded-lg overflow-hidden bg-slate-50 shrink-0">

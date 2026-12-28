@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     }
 
     const combos = await Combo.find(query)
-      .populate('products.productId', 'title price images category waterType vendorId')
+      .populate('products.productId', 'title slug price images category waterType vendorId')
       .sort({ isFeatured: -1, createdAt: -1 });
 
     const cacheHeaders = isAdmin ? undefined : COMBOS_CACHE_HEADERS;
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
       shippingCharge: shippingCharge != null ? Number(shippingCharge) : 0,
     });
 
-    const populated = await combo.populate('products.productId', 'title price images category waterType vendorId');
+    const populated = await combo.populate('products.productId', 'title slug price images category waterType vendorId');
 
     return createSuccessResponse({ message: 'Combo created successfully', combo: populated }, 201);
   } catch (error: any) {

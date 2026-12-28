@@ -61,7 +61,7 @@ export default async function ComboDetailPage({ params }: Props) {
 
   await connectDB();
   const combo = await Combo.findOne({ _id: id, isActive: true })
-    .populate('products.productId', 'title price images category waterType scientific vendorId inStock approvalStatus')
+    .populate('products.productId', 'title slug price images category waterType scientific vendorId inStock approvalStatus')
     .lean() as any;
 
   if (!combo) notFound();

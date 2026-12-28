@@ -20,7 +20,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
     const combo = await Combo.findById(id).populate(
       'products.productId',
-      'title price images category waterType scientific vendorId inStock approvalStatus'
+      'title slug price images category waterType scientific vendorId inStock approvalStatus'
     );
 
     if (!combo) return createErrorResponse('Combo not found', 404);
@@ -80,7 +80,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
         ...(body.shippingCharge !== undefined && { shippingCharge: Number(body.shippingCharge) }),
       },
       { new: true, runValidators: true }
-    ).populate('products.productId', 'title price images category waterType vendorId');
+    ).populate('products.productId', 'title slug price images category waterType vendorId');
 
     if (!updatedCombo) return createErrorResponse('Combo not found', 404);
 
