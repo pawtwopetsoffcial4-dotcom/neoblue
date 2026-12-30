@@ -1,9 +1,11 @@
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import BlogCard from '@/app/components/BlogCard';
 import BlogComments from '@/app/components/BlogComments';
 import { useMode } from '@/lib/hooks/useMode';
+import type { BlogTocItem } from '@/lib/utils/blogContent';
 
 type BlogDetail = {
   _id: string;
@@ -12,41 +14,109 @@ type BlogDetail = {
   excerpt: string;
   content: string;
   coverImage: string;
+  coverImageAlt?: string;
   galleryImages: string[];
   keywords: string[];
   author: string;
   featured: boolean;
   readTime: number;
   views: number;
+  faqs?: Array<{ question: string; answer: string }>;
   category?: { _id: string; name: string; slug: string };
   tags?: Array<{ _id: string; name: string; slug: string; color: string }>;
   createdAt: string;
 };
 
+type RelatedProductCard = {
+  _id: string;
+  slug?: string;
+  href: string;
+  title: string;
+  price: number;
+  originalPrice?: number;
+  image: string;
+  category: string;
+};
+
 interface BlogDetailClientProps {
   blog: BlogDetail;
   relatedBlogs: BlogDetail[];
-  paragraphs: string[];
+  relatedProducts: RelatedProductCard[];
+  renderedHtml: string;
+  toc: BlogTocItem[];
   formattedDate: string;
+}
+
+function SafeGalleryImage({
+  src,
+  alt,
+  onFail,
+}: {
+  src: string;
+  alt: string;
+  onFail: (url: string) => void;
+}) {
+  const [hidden, setHidden] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
+      setHidden(true);
+      onFail(src);
+    }
+  }, [src, onFail]);
+
+  if (!src || hidden) return null;
+  return (
+    <div className="group rounded-2xl overflow-hidden border border-slate-100 shadow-md aspect-4/3 bg-slate-50 relative">
+      <img
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => {
+          setHidden(true);
+          onFail(src);
+        }}
+        className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500 ease-out"
+      />
+      <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/5 transition-colors duration-300" />
+    </div>
+  );
 }
 
 export default function BlogDetailClient({
   blog,
   relatedBlogs,
-  paragraphs,
+  relatedProducts,
+  renderedHtml,
+  toc,
   formattedDate,
 }: BlogDetailClientProps) {
   const { mode } = useMode();
   const isPlants = mode === 'plants';
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [failedGallery, setFailedGallery] = useState<Record<string, boolean>>({});
+  const coverRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (coverRef.current && coverRef.current.complete && coverRef.current.naturalWidth === 0) {
+      setCoverFailed(true);
+    }
+  }, [blog.coverImage]);
+
+  const markGalleryFailed = useCallback((url: string) => {
+    setFailedGallery((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  }, []);
+
+  const visibleGalleryImages = (blog.galleryImages || []).filter(
+    (img) => img && !failedGallery[img]
+  );
 
   const accentColorClass = isPlants ? 'text-emerald-600' : 'text-blue-600';
   const textHoverClass = isPlants ? 'hover:text-emerald-700' : 'hover:text-blue-700';
-  const badgeBgClass = isPlants ? 'bg-emerald-600' : 'bg-blue-600';
-  
-  // Custom mode-based drop cap classes for premium typography
-  const dropCapColorClass = isPlants 
-    ? 'first-letter:text-emerald-600' 
-    : 'first-letter:text-blue-600';
+
+  const hasValidCover = Boolean(blog.coverImage) && !coverFailed;
 
   return (
     <main className="relative min-h-screen bg-slate-50/50 pt-8 md:pt-16 pb-20 md:pb-28">
@@ -60,10 +130,10 @@ export default function BlogDetailClient({
             href="/blog"
             className={`group inline-flex items-center gap-2 text-sm sm:text-base font-bold ${accentColorClass} ${textHoverClass} transition-colors`}
           >
-            <svg 
-              className="w-4.5 h-4.5 transform group-hover:-translate-x-1 transition-transform duration-300 ease-out" 
-              fill="none" 
-              stroke="currentColor" 
+            <svg
+              className="w-4.5 h-4.5 transform group-hover:-translate-x-1 transition-transform duration-300 ease-out"
+              fill="none"
+              stroke="currentColor"
               viewBox="0 0 24 24"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
@@ -85,7 +155,7 @@ export default function BlogDetailClient({
             </div>
           )}
 
-          {/* Title */}
+          {/* Single Page H1 */}
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 mb-6 leading-tight">
             {blog.title}
           </h1>
@@ -115,23 +185,28 @@ export default function BlogDetailClient({
 
             <div className="flex items-center gap-2">
               <svg className="w-4.5 h-4.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
               <span className="text-slate-600">{blog.views} views</span>
             </div>
           </div>
 
-          {/* Cinematic Hero Cover Image */}
-          <div className="mt-8 rounded-2xl overflow-hidden border border-slate-100 shadow-lg shadow-slate-100 bg-slate-100 aspect-video relative">
-            <img
-              src={blog.coverImage}
-              alt={blog.title}
-              className="w-full h-full object-cover"
-            />
-          </div>
+          {/* Cover Image (gracefully skipped if missing or broken) */}
+          {hasValidCover && (
+            <div className="mt-8 rounded-2xl overflow-hidden border border-slate-100 shadow-lg shadow-slate-100 bg-slate-100 aspect-video relative">
+              <img
+                ref={coverRef}
+                src={blog.coverImage}
+                alt={blog.coverImageAlt || blog.title}
+                onError={() => setCoverFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
 
           {/* Lead / Excerpt Paragraph */}
-          <p className="mt-8 text-lg sm:text-xl text-slate-600 leading-relaxed font-semibold border-l-4 border-slate-200 pl-4 py-1">
+          <p className="mt-8 text-lg sm:text-xl text-slate-600 leading-relaxed font-semibold border-l-4 border-blue-200 pl-4 py-1">
             {blog.excerpt}
           </p>
 
@@ -151,45 +226,171 @@ export default function BlogDetailClient({
             </div>
           )}
 
-          {/* Main Article Content with Drop Cap */}
-          <div className="mt-10 space-y-6 text-slate-700 leading-8 text-base sm:text-lg max-w-none font-medium">
-            {paragraphs.map((paragraph, index) => {
-              if (index === 0) {
-                return (
-                  <p 
-                    key={index} 
-                    className={`first-letter:text-6xl first-letter:font-black first-letter:float-left first-letter:mr-3 first-letter:mt-1 first-letter:leading-none ${dropCapColorClass}`}
-                  >
-                    {paragraph}
-                  </p>
-                );
-              }
-              return (
-                <p key={index}>
-                  {paragraph}
-                </p>
-              );
-            })}
-          </div>
-
-          {/* Image Gallery */}
-          {blog.galleryImages && blog.galleryImages.length > 0 && (
-            <section className="mt-16 pt-10 border-t border-slate-100">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-6">Article Gallery</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {blog.galleryImages.map((image, idx) => (
-                  <div
-                    key={idx}
-                    className="group rounded-2xl overflow-hidden border border-slate-100 shadow-md aspect-4/3 bg-slate-50 relative"
-                  >
-                    <img
-                      src={image}
-                      alt={`${blog.title} gallery specimen ${idx + 1}`}
-                      className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500 ease-out"
-                    />
-                    <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/5 transition-colors duration-300" />
-                  </div>
+          {/* Auto Table of Contents (shown when >= 2 H2 headings exist) */}
+          {toc.length >= 2 && (
+            <nav
+              aria-label="Table of contents"
+              className="mt-8 rounded-2xl border border-blue-100 bg-white p-5 sm:p-6 shadow-xs"
+            >
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-600 mb-3">
+                Table of Contents
+              </p>
+              <ol className="list-decimal list-inside space-y-1.5 text-sm sm:text-base text-slate-700 font-medium">
+                {toc.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={`#${item.id}`}
+                      className="text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+                    >
+                      {item.text}
+                    </a>
+                  </li>
                 ))}
+              </ol>
+            </nav>
+          )}
+
+          {/* Sanitized Rich HTML Content */}
+          <div
+            className="blog-content mt-10 bg-white rounded-3xl border border-slate-100 p-6 sm:p-10 shadow-xs"
+            dangerouslySetInnerHTML={{ __html: renderedHtml }}
+          />
+
+          {/* Auto FAQ Section (when blog.faqs exists) */}
+          {blog.faqs && blog.faqs.length > 0 && (
+            <section className="mt-14 pt-10 border-t border-slate-200">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-6">
+                Frequently Asked Questions
+              </h2>
+              <div className="space-y-3">
+                {blog.faqs.map((faq, idx) => (
+                  <details
+                    key={idx}
+                    className="group rounded-2xl border border-slate-200 bg-white p-5 open:border-blue-200 open:shadow-xs transition-all"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold text-slate-900 text-base sm:text-lg">
+                      <span>{faq.question}</span>
+                      <span className="text-blue-600 text-xl leading-none shrink-0 group-open:rotate-45 transition-transform">
+                        +
+                      </span>
+                    </summary>
+                    <p className="mt-3 text-slate-600 leading-relaxed text-sm sm:text-base">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Image Gallery (hidden completely if all images fail to load) */}
+          {visibleGalleryImages.length > 0 && (
+            <section className="mt-14 pt-10 border-t border-slate-200">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-6">
+                Article Gallery
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {visibleGalleryImages.map((image, idx) => (
+                  <SafeGalleryImage
+                    key={image + idx}
+                    src={image}
+                    alt={`${blog.coverImageAlt || blog.title} — photo ${idx + 1}`}
+                    onFail={markGalleryFailed}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Related In-Stock Products (all linked via /products/<slug>) */}
+          {relatedProducts.length > 0 && (
+            <section className="mt-14 pt-10 border-t border-slate-200">
+              <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600 mb-1">
+                    Shop Live Stock
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    Related Products
+                  </h2>
+                </div>
+                <Link
+                  href="/products"
+                  className="text-sm font-bold text-blue-600 hover:text-blue-800 hover:underline"
+                >
+                  Browse all live fish →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {relatedProducts.map((product) => (
+                  <Link
+                    key={product._id}
+                    href={product.href}
+                    className="group flex flex-col rounded-2xl border border-slate-100 bg-white overflow-hidden shadow-xs hover:shadow-md hover:border-blue-200 transition-all"
+                  >
+                    <div className="aspect-square bg-slate-100 overflow-hidden">
+                      {product.image ? (
+                        <img
+                          src={product.image}
+                          alt={product.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+                          NeoBlue
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 flex-1 flex flex-col">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600 truncate">
+                        {product.category}
+                      </p>
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 line-clamp-2 group-hover:text-blue-600 transition-colors">
+                        {product.title}
+                      </h3>
+                      <div className="mt-auto pt-2 flex items-baseline gap-1.5">
+                        <span className="text-sm font-black text-slate-900">
+                          ₹{product.price.toLocaleString('en-IN')}
+                        </span>
+                        {product.originalPrice && product.originalPrice > product.price && (
+                          <span className="text-[11px] text-slate-400 line-through">
+                            ₹{product.originalPrice.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+
+              {/* Helpful internal links */}
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Link
+                  href="/categories"
+                  className="text-xs font-bold px-3.5 py-2 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                >
+                  Shop by Category
+                </Link>
+                <Link
+                  href="/combos"
+                  className="text-xs font-bold px-3.5 py-2 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                >
+                  Combo Packs
+                </Link>
+                <Link
+                  href="/shipping"
+                  className="text-xs font-bold px-3.5 py-2 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                >
+                  Live Fish Shipping Policy
+                </Link>
+                <Link
+                  href="/faq"
+                  className="text-xs font-bold px-3.5 py-2 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                >
+                  Store FAQs
+                </Link>
               </div>
             </section>
           )}
@@ -201,7 +402,9 @@ export default function BlogDetailClient({
         {/* Related Posts */}
         {relatedBlogs && relatedBlogs.length > 0 && (
           <section className="mt-20 pt-12 border-t border-slate-100">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-8">Related Articles</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-8">
+              Related Articles
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {relatedBlogs.map((relatedBlog) => (
                 <BlogCard key={relatedBlog._id} blog={relatedBlog as any} />

@@ -3,15 +3,11 @@ import Blog from '@/lib/models/Blog';
 import BlogCategory from '@/lib/models/BlogCategory';
 import BlogTag from '@/lib/models/BlogTag';
 import { createErrorResponse, createSuccessResponse, getTokenFromRequest, verifyToken } from '@/lib/utils/auth';
+import { resolveBlogCategoryId, sanitizeBlogFaqs, slugifyBlogValue } from '@/lib/utils/blogHelpers';
 import mongoose from 'mongoose';
 import { NextRequest } from 'next/server';
 
-const slugify = (value: string) =>
-  value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+const slugify = slugifyBlogValue;
 
 async function ensureUniqueSlug(baseSlug: string, currentId: string) {
   let slug = baseSlug;
@@ -50,9 +46,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       return createErrorResponse('This blog is not published', 403);
     }
 
-    // Increment view count
-    blog.views = (blog.views || 0) + 1;
-    await blog.save();
+    const { searchParams } = new URL(request.url);
+    const skipView = searchParams.get('noView') === '1' || searchParams.get('preview') === '1' || isAdmin;
+
+    // Increment view count only for non-admin public views
+    if (!skipView) {
+      blog.views = (blog.views || 0) + 1;
+      await blog.save();
+    }
 
     return createSuccessResponse({ blog });
   } catch (error: any) {
@@ -98,6 +99,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (body.excerpt !== undefined) updateData.excerpt = String(body.excerpt).trim();
     if (body.content !== undefined) updateData.content = String(body.content).trim();
     if (body.coverImage !== undefined) updateData.coverImage = String(body.coverImage).trim();
+    if (body.coverImageAlt !== undefined) updateData.coverImageAlt = String(body.coverImageAlt).trim();
     if (body.author !== undefined) updateData.author = String(body.author).trim();
     if (body.featured !== undefined) updateData.featured = Boolean(body.featured);
     if (body.isPublished !== undefined) updateData.isPublished = Boolean(body.isPublished);
@@ -108,6 +110,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (body.seoTitle !== undefined) updateData.seoTitle = String(body.seoTitle).trim();
     if (body.seoDescription !== undefined) updateData.seoDescription = String(body.seoDescription).trim();
     if (body.seoImage !== undefined) updateData.seoImage = String(body.seoImage).trim();
+    if (body.faqs !== undefined) updateData.faqs = sanitizeBlogFaqs(body.faqs);
 
     if (body.keywords !== undefined) {
       updateData.keywords = Array.isArray(body.keywords)
@@ -121,34 +124,36 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       updateData.galleryImages = Array.isArray(body.galleryImages) ? body.galleryImages.filter(Boolean) : [];
     }
 
-    // Handle slug update
+    // Handle slug update — only change when explicitly supplied and different
     if (body.slug !== undefined) {
       const slugInput = String(body.slug).trim();
-      updateData.slug = await ensureUniqueSlug(slugify(slugInput || String(body.title || existingBlog.title)), id);
-    } else if (body.title !== undefined) {
-      // Auto-update slug if title changes but slug not specified
-      const baseSlug = slugify(body.title);
-      updateData.slug = await ensureUniqueSlug(baseSlug, id);
+      const normalized = slugify(slugInput);
+      if (normalized && normalized !== existingBlog.slug) {
+        updateData.slug = await ensureUniqueSlug(normalized, id);
+      }
     }
 
-    // Handle category update with count adjustments
+    // Handle category update with count adjustments (supports ObjectId, preset name, slug, or null/empty)
     if (body.category !== undefined) {
-      const newCategory = body.category;
+      const newCategory = await resolveBlogCategoryId(body.category);
+      const oldCategoryId = oldCategory ? oldCategory.toString() : null;
+      const newCategoryId = newCategory ? newCategory.toString() : null;
       updateData.category = newCategory;
 
-      if (oldCategory && oldCategory.toString() !== newCategory) {
-        await BlogCategory.findByIdAndUpdate(oldCategory, { $inc: { blogsCount: -1 } });
+      if (oldCategoryId && oldCategoryId !== newCategoryId) {
+        await BlogCategory.findByIdAndUpdate(oldCategoryId, { $inc: { blogsCount: -1 } });
       }
-      if (newCategory && (!oldCategory || oldCategory.toString() !== newCategory)) {
-        await BlogCategory.findByIdAndUpdate(newCategory, { $inc: { blogsCount: 1 } });
+      if (newCategoryId && oldCategoryId !== newCategoryId) {
+        await BlogCategory.findByIdAndUpdate(newCategoryId, { $inc: { blogsCount: 1 } });
       }
     }
 
     // Handle tags update with count adjustments
     if (body.tags !== undefined) {
-      const newTags = Array.isArray(body.tags) ? body.tags : [];
-      const tagsToAdd = newTags.filter((t: string) => !oldTags.includes(t));
-      const tagsToRemove = oldTags.filter((t: any) => !newTags.includes(t.toString()));
+      const newTags = Array.isArray(body.tags) ? body.tags.filter(Boolean).map(String) : [];
+      const oldTagIds = oldTags.map((t: any) => t.toString());
+      const tagsToAdd = newTags.filter((t: string) => !oldTagIds.includes(t));
+      const tagsToRemove = oldTagIds.filter((t: string) => !newTags.includes(t));
 
       if (tagsToAdd.length > 0) {
         await BlogTag.updateMany({ _id: { $in: tagsToAdd } }, { $inc: { blogsCount: 1 } });

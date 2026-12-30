@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { BlogPost } from '@/lib/hooks/useBlog';
@@ -12,6 +13,15 @@ interface BlogCardProps {
 export default function BlogCard({ blog }: BlogCardProps) {
   const { mode } = useMode();
   const isPlants = mode === 'plants';
+  const [imgFailed, setImgFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    setImgFailed(false);
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
+      setImgFailed(true);
+    }
+  }, [blog.coverImage]);
 
   const formattedDate = new Date(blog.createdAt).toLocaleDateString('en-US', {
     year: 'numeric',
@@ -32,14 +42,24 @@ export default function BlogCard({ blog }: BlogCardProps) {
       className={`group flex flex-col rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-2xl hover:-translate-y-1 ${borderHoverClass} transition-all duration-500 ease-out overflow-hidden h-full`}
     >
       {/* Cover Image */}
-      <div className="relative h-48 sm:h-56 overflow-hidden bg-slate-50">
-        <Image
-          src={blog.coverImage}
-          alt={blog.title}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-        />
+      <div className="relative h-48 sm:h-56 overflow-hidden bg-gradient-to-br from-blue-50 via-slate-50 to-sky-100">
+        {blog.coverImage && !imgFailed ? (
+          <Image
+            ref={imgRef}
+            src={blog.coverImage}
+            alt={blog.coverImageAlt || blog.title}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            onError={() => setImgFailed(true)}
+            className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center px-6 text-center">
+            <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-blue-600/70">
+              NeoBlue Insights
+            </span>
+          </div>
+        )}
         {/* Soft dark overlay on hover */}
         <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/10 transition-colors duration-500" />
         

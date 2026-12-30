@@ -75,6 +75,9 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    if (process.env.NODE_ENV !== 'production') {
+      return [];
+    }
     return [
       {
         source: '/:all*(svg|jpg|png|webp|gif|ico|woff|woff2|ttf|css|js)',

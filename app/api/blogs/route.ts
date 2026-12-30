@@ -3,16 +3,12 @@ import Blog from '@/lib/models/Blog';
 import BlogCategory from '@/lib/models/BlogCategory';
 import BlogTag from '@/lib/models/BlogTag';
 import { createErrorResponse, createSuccessResponse, getTokenFromRequest, verifyToken } from '@/lib/utils/auth';
+import { resolveBlogCategoryId, sanitizeBlogFaqs, slugifyBlogValue } from '@/lib/utils/blogHelpers';
 import { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-const slugify = (value: string) =>
-  value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+const slugify = slugifyBlogValue;
 
 async function ensureUniqueSlug(baseSlug: string, currentId?: string) {
   let slug = baseSlug;
@@ -156,10 +152,12 @@ export async function POST(request: NextRequest) {
     const excerpt = String(body.excerpt || '').trim();
     const content = String(body.content || '').trim();
     const coverImage = String(body.coverImage || '').trim();
+    const coverImageAlt = String(body.coverImageAlt || '').trim();
     const author = String(body.author || 'Neoblue Team').trim();
     const slugInput = String(body.slug || '').trim();
-    const category = body.category || null;
-    const tags = Array.isArray(body.tags) ? body.tags : [];
+    const category = await resolveBlogCategoryId(body.category);
+    const tags = Array.isArray(body.tags) ? body.tags.filter(Boolean) : [];
+    const faqs = sanitizeBlogFaqs(body.faqs);
     const keywords = Array.isArray(body.keywords)
       ? body.keywords
       : String(body.keywords || '')
@@ -170,8 +168,8 @@ export async function POST(request: NextRequest) {
     const featured = Boolean(body.featured);
     const isPublished = body.isPublished !== false;
     const readTime = Number(body.readTime || 5);
-    const seoTitle = String(body.seoTitle || title).trim();
-    const seoDescription = String(body.seoDescription || excerpt).trim();
+    const seoTitle = String(body.seoTitle || '').trim();
+    const seoDescription = String(body.seoDescription || '').trim();
     const seoImage = String(body.seoImage || coverImage).trim();
     const publishedAt = body.publishedAt ? new Date(body.publishedAt) : new Date();
 
@@ -188,11 +186,13 @@ export async function POST(request: NextRequest) {
       excerpt,
       content,
       coverImage,
+      coverImageAlt,
       galleryImages,
       keywords,
       author,
       category,
       tags,
+      faqs,
       featured,
       isPublished,
       publishedAt,

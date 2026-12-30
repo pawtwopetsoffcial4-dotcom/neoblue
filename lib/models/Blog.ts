@@ -6,11 +6,13 @@ export interface IBlog extends Document {
   excerpt: string;
   content: string;
   coverImage: string;
+  coverImageAlt: string;
   galleryImages: string[];
   keywords: string[];
   author: string;
   category: mongoose.Types.ObjectId;
   tags: mongoose.Types.ObjectId[];
+  faqs: Array<{ question: string; answer: string }>;
   featured: boolean;
   isPublished: boolean;
   publishedAt: Date;
@@ -54,6 +56,11 @@ const blogSchema = new Schema<IBlog>(
       type: String,
       required: [true, 'Please provide a cover image'],
     },
+    coverImageAlt: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     galleryImages: {
       type: [String],
       default: [],
@@ -78,6 +85,15 @@ const blogSchema = new Schema<IBlog>(
       ref: 'BlogTag',
       default: [],
       index: true,
+    },
+    faqs: {
+      type: [
+        {
+          question: { type: String, required: true, trim: true },
+          answer: { type: String, required: true, trim: true },
+        },
+      ],
+      default: [],
     },
     featured: {
       type: Boolean,
@@ -143,14 +159,6 @@ blogSchema.pre('save', function (next) {
       .trim()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
-  }
-
-  if (!this.seoTitle) {
-    this.seoTitle = this.title;
-  }
-
-  if (!this.seoDescription) {
-    this.seoDescription = this.excerpt;
   }
 
   next();

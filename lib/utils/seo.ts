@@ -184,13 +184,14 @@ export function buildArticleJsonLd(opts: {
   author: string;
   keywords?: string[];
 }) {
+  const imageUrl = resolveOgImageUrl(opts.image) || `${BASE_URL}/logo.png`;
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: opts.title,
     description: opts.description,
     url: opts.url,
-    image: opts.image || `${BASE_URL}/logo.png`,
+    image: imageUrl,
     datePublished: opts.datePublished,
     dateModified: opts.dateModified || opts.datePublished,
     author: {
@@ -205,10 +206,30 @@ export function buildArticleJsonLd(opts: {
         url: `${BASE_URL}/logo.png`,
       },
     },
-    keywords: opts.keywords?.join(', '),
+    ...(opts.keywords && opts.keywords.length > 0 ? { keywords: opts.keywords.join(', ') } : {}),
     mainEntityOfPage: {
       '@type': 'WebPage',
       '@id': opts.url,
     },
+  };
+}
+
+/**
+ * Builds a JSON-LD FAQPage schema from question/answer pairs.
+ */
+export function buildFaqJsonLd(
+  faqs: Array<{ question: string; answer: string }>
+) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
   };
 }

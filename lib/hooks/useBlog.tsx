@@ -6,6 +6,7 @@ export interface BlogPost {
   slug: string;
   excerpt: string;
   coverImage: string;
+  coverImageAlt?: string;
   author: string;
   featured: boolean;
   readTime: number;
