@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   BarChart3,
@@ -85,9 +85,9 @@ function getDefaultDateRange(period: SalesPeriod, istNow: ReturnType<typeof getI
 }
 
 export default function SalesReportsClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const istNow = useMemo(() => getIstParts(), []);
+  const requestIdRef = useRef(0);
 
   const initialPeriodParam = (searchParams.get('period') || 'monthly').toLowerCase();
   const initialPeriod: SalesPeriod =
@@ -108,6 +108,7 @@ export default function SalesReportsClient() {
   const [draftTo, setDraftTo] = useState(initialRange.to);
   const [draftPeriod, setDraftPeriod] = useState<SalesPeriod>(initialPeriod);
   const [draftStatus, setDraftStatus] = useState<SalesStatusFilter>('paid');
+  const [draftDateField, setDraftDateField] = useState<'createdAt' | 'completedAt'>('completedAt');
 
   // Active applied filters
   const [applied, setApplied] = useState<{
@@ -115,11 +116,13 @@ export default function SalesReportsClient() {
     to: string;
     period: SalesPeriod;
     status: SalesStatusFilter;
+    dateField: 'createdAt' | 'completedAt';
   }>({
     from: initialRange.from,
     to: initialRange.to,
     period: initialPeriod,
     status: 'paid',
+    dateField: 'createdAt',
   });
 
   const [hideEmpty, setHideEmpty] = useState(true);
@@ -129,24 +132,35 @@ export default function SalesReportsClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync if user navigates via Dashboard quick links (?period=...)
+  const syncUrlPeriod = (nextPeriod: SalesPeriod) => {
+    if (typeof window !== 'undefined') {
+      const nextUrl = `/admin/sales-reports?period=${nextPeriod}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  };
+
+  // Only sync when URL ?period changes via external navigation (Dashboard links)
+  const urlPeriod = (searchParams.get('period') || '').toLowerCase();
+  const prevUrlPeriodRef = useRef<string>(urlPeriod);
   useEffect(() => {
-    const p = (searchParams.get('period') || '').toLowerCase();
-    if (p === 'daily' || p === 'weekly' || p === 'monthly' || p === 'yearly') {
-      const nextRange = getDefaultDateRange(p, istNow);
-      setDraftPeriod(p);
+    if (urlPeriod === prevUrlPeriodRef.current) return;
+    prevUrlPeriodRef.current = urlPeriod;
+    if (urlPeriod === 'daily' || urlPeriod === 'weekly' || urlPeriod === 'monthly' || urlPeriod === 'yearly') {
+      const nextRange = getDefaultDateRange(urlPeriod, istNow);
+      setDraftPeriod(urlPeriod);
       setDraftFrom(nextRange.from);
       setDraftTo(nextRange.to);
       setApplied((prev) => ({
         ...prev,
-        period: p,
+        period: urlPeriod,
         from: nextRange.from,
         to: nextRange.to,
       }));
     }
-  }, [searchParams, istNow]);
+  }, [urlPeriod, istNow]);
 
   const fetchReport = useCallback(async (filters: typeof applied) => {
+    const reqId = ++requestIdRef.current;
     try {
       setLoading(true);
       setError(null);
@@ -156,14 +170,19 @@ export default function SalesReportsClient() {
         status: filters.status,
         from: filters.from,
         to: filters.to,
+        ...(filters.status === 'completed' ? { dateField: filters.dateField } : {}),
       })) as any;
 
+      if (reqId !== requestIdRef.current) return;
       const report: SalesReportResponse = response?.data ?? response;
       setData(report);
     } catch (err: any) {
+      if (reqId !== requestIdRef.current) return;
       setError(err?.message || 'Failed to load sales report');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -177,14 +196,15 @@ export default function SalesReportsClient() {
       setError('Date Start cannot be after Date End.');
       return;
     }
-    const next = {
+    const effectiveDateField = draftStatus === 'completed' ? draftDateField : 'createdAt';
+    setApplied({
       from: draftFrom,
       to: draftTo,
       period: draftPeriod,
       status: draftStatus,
-    };
-    setApplied(next);
-    router.replace(`/admin/sales-reports?period=${draftPeriod}`, { scroll: false });
+      dateField: effectiveDateField,
+    });
+    syncUrlPeriod(draftPeriod);
   };
 
   const applyPreset = (preset: 'thisMonth' | 'lastMonth' | 'last6Months' | 'lastYear' | 'allTime') => {
@@ -223,11 +243,12 @@ export default function SalesReportsClient() {
       period = 'yearly';
     }
 
+    const effectiveDateField = draftStatus === 'completed' ? draftDateField : 'createdAt';
     setDraftFrom(from);
     setDraftTo(to);
     setDraftPeriod(period);
-    setApplied({ from, to, period, status: draftStatus });
-    router.replace(`/admin/sales-reports?period=${period}`, { scroll: false });
+    setApplied({ from, to, period, status: draftStatus, dateField: effectiveDateField });
+    syncUrlPeriod(period);
   };
 
   // Newest row first (matching reference screenshot)
@@ -377,6 +398,9 @@ export default function SalesReportsClient() {
               Sales Report
               <span className="text-xs font-semibold text-slate-500">
                 • {activeStatusLabel}
+                {applied.status === 'completed' && (
+                  <> ({applied.dateField === 'completedAt' ? 'by Completed Date' : 'by Order Placed Date'})</>
+                )}
               </span>
             </h2>
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer select-none">
@@ -543,7 +567,19 @@ export default function SalesReportsClient() {
               <label className="block text-xs font-bold text-slate-700">Status</label>
               <select
                 value={draftStatus}
-                onChange={(e) => setDraftStatus(e.target.value as SalesStatusFilter)}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as SalesStatusFilter;
+                  setDraftStatus(nextStatus);
+                  // Apply status immediately so changing dropdown feels instant and responsive
+                  const effectiveDateField = nextStatus === 'completed' ? draftDateField : 'createdAt';
+                  setApplied({
+                    from: draftFrom,
+                    to: draftTo,
+                    period: draftPeriod,
+                    status: nextStatus,
+                    dateField: effectiveDateField,
+                  });
+                }}
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 {STATUS_OPTIONS.map((opt) => (
@@ -553,6 +589,35 @@ export default function SalesReportsClient() {
                 ))}
               </select>
             </div>
+
+            {draftStatus === 'completed' && (
+              <div className="space-y-1.5 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+                <label className="block text-[11px] font-bold text-blue-800">
+                  Group Completed Orders By
+                </label>
+                <select
+                  value={draftDateField}
+                  onChange={(e) => {
+                    const nextField = e.target.value as 'createdAt' | 'completedAt';
+                    setDraftDateField(nextField);
+                    setApplied({
+                      from: draftFrom,
+                      to: draftTo,
+                      period: draftPeriod,
+                      status: 'completed',
+                      dateField: nextField,
+                    });
+                  }}
+                  className="w-full h-9 px-2.5 rounded-lg border border-blue-200 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="completedAt">Completed Date (Delivered)</option>
+                  <option value="createdAt">Order Placed Date</option>
+                </select>
+                <p className="text-[10px] text-blue-700 leading-snug">
+                  Orders placed earlier but delivered in Dec count under Dec when using Completed Date.
+                </p>
+              </div>
+            )}
 
             <div className="flex justify-end pt-1">
               <button

@@ -195,13 +195,25 @@ function buildBucketRow(
 async function aggregateSummaryRange(
   startUtc: Date,
   endUtc: Date,
-  statusMatch: Record<string, any>
+  statusMatch: Record<string, any>,
+  dateField: 'createdAt' | 'completedAt' = 'createdAt'
 ): Promise<RawBucket> {
+  const dateFilter =
+    dateField === 'completedAt'
+      ? {
+          $or: [
+            { completedAt: { $gte: startUtc, $lt: endUtc } },
+            { completedAt: null, createdAt: { $gte: startUtc, $lt: endUtc } },
+            { completedAt: { $exists: false }, createdAt: { $gte: startUtc, $lt: endUtc } },
+          ],
+        }
+      : { createdAt: { $gte: startUtc, $lt: endUtc } };
+
   const rows = await Order.aggregate([
     {
       $match: {
         ...statusMatch,
-        createdAt: { $gte: startUtc, $lt: endUtc },
+        ...dateFilter,
       },
     },
     {
@@ -253,7 +265,7 @@ export async function GET(request: NextRequest) {
     const rawStatus = (searchParams.get('status') || '').toLowerCase() as SalesStatusFilter;
     const includeCancelledParam = searchParams.get('includeCancelled') === 'true';
 
-    let statusFilter: SalesStatusFilter = VALID_STATUS_FILTERS.has(rawStatus)
+    const statusFilter: SalesStatusFilter = VALID_STATUS_FILTERS.has(rawStatus)
       ? rawStatus
       : includeCancelledParam
         ? 'all'
@@ -261,6 +273,14 @@ export async function GET(request: NextRequest) {
 
     const includeCancelled = statusFilter === 'all' || statusFilter === 'cancelled' || includeCancelledParam;
     const statusMatch = buildStatusMatch(statusFilter);
+
+    const dateFieldParam = searchParams.get('dateField') === 'completedAt' && statusFilter === 'completed'
+      ? 'completedAt'
+      : 'createdAt';
+    const dateExpr: any =
+      dateFieldParam === 'completedAt'
+        ? { $ifNull: ['$completedAt', '$createdAt'] }
+        : '$createdAt';
 
     const istNow = getIstParts();
 
@@ -422,14 +442,14 @@ export async function GET(request: NextRequest) {
 
     const groupIdExpr: any =
       period === 'daily'
-        ? { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: IST_TIMEZONE } }
+        ? { $dateToString: { format: '%Y-%m-%d', date: dateExpr, timezone: IST_TIMEZONE } }
         : period === 'weekly'
           ? {
               $dateToString: {
                 format: '%Y-%m-%d',
                 date: {
                   $dateTrunc: {
-                    date: '$createdAt',
+                    date: dateExpr,
                     unit: 'week',
                     startOfWeek: 'monday',
                     timezone: IST_TIMEZONE,
@@ -439,8 +459,19 @@ export async function GET(request: NextRequest) {
               },
             }
           : period === 'monthly'
-            ? { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: IST_TIMEZONE } }
-            : { $year: { date: '$createdAt', timezone: IST_TIMEZONE } };
+            ? { $dateToString: { format: '%Y-%m', date: dateExpr, timezone: IST_TIMEZONE } }
+            : { $year: { date: dateExpr, timezone: IST_TIMEZONE } };
+
+    const rangeDateMatch =
+      dateFieldParam === 'completedAt'
+        ? {
+            $or: [
+              { completedAt: { $gte: startUtc, $lt: endUtc } },
+              { completedAt: null, createdAt: { $gte: startUtc, $lt: endUtc } },
+              { completedAt: { $exists: false }, createdAt: { $gte: startUtc, $lt: endUtc } },
+            ],
+          }
+        : { createdAt: { $gte: startUtc, $lt: endUtc } };
 
     const [
       currentBucket,
@@ -451,13 +482,13 @@ export async function GET(request: NextRequest) {
       thisMonthBucket,
       lastMonthBucket,
     ] = await Promise.all([
-      aggregateSummaryRange(startUtc, endUtc, statusMatch),
-      aggregateSummaryRange(prevStartUtc, prevEndUtc, statusMatch),
+      aggregateSummaryRange(startUtc, endUtc, statusMatch, dateFieldParam),
+      aggregateSummaryRange(prevStartUtc, prevEndUtc, statusMatch, dateFieldParam),
       Order.aggregate([
         {
           $match: {
             ...statusMatch,
-            createdAt: { $gte: startUtc, $lt: endUtc },
+            ...rangeDateMatch,
           },
         },
         {
@@ -472,7 +503,7 @@ export async function GET(request: NextRequest) {
         {
           $match: {
             ...statusMatch,
-            createdAt: { $gte: startUtc, $lt: endUtc },
+            ...rangeDateMatch,
           },
         },
         { $unwind: '$products' },
@@ -518,7 +549,7 @@ export async function GET(request: NextRequest) {
         {
           $match: {
             ...statusMatch,
-            createdAt: { $gte: startUtc, $lt: endUtc },
+            ...rangeDateMatch,
           },
         },
         {
@@ -723,6 +754,7 @@ export async function GET(request: NextRequest) {
     return createSuccessResponse({
       period,
       statusFilter,
+      dateField: dateFieldParam,
       timezone: IST_TIMEZONE,
       year,
       month,
