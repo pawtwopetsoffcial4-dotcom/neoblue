@@ -313,9 +313,14 @@ textarea::placeholder {
   margin-bottom: 0.35rem;
 }
 
-.blog-content li::marker {
+.blog-content ol > li::marker {
   color: #2563eb;
   font-weight: 700;
+}
+
+.blog-content ul > li::marker {
+  color: #0f172a;
+  font-size: 1.25em;
 }
 
 .blog-content blockquote {
