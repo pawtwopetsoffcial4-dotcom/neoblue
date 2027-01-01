@@ -8,6 +8,7 @@ import { createErrorResponse, createSuccessResponse, getTokenFromRequest, verify
 import StoreConfig from '@/lib/models/StoreConfig';
 import { decrementStockForOrder } from '@/lib/utils/stock';
 import { syncOrderToShiprocket } from '@/lib/utils/shiprocketSync';
+import { sendServerGA4Purchase } from '@/lib/ga4-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,7 @@ export async function GET(request: NextRequest) {
                         await Cart.findOneAndUpdate({ userId: order.userId }, { items: [] }).catch(() => {});
                       }
                     }
+                    await sendServerGA4Purchase({ razorpayOrderId: String(rzpId) }, String(rzpId)).catch(() => {});
                   }
                 }
               } catch (e) {
@@ -131,6 +133,7 @@ export async function GET(request: NextRequest) {
                         await Cart.findOneAndUpdate({ userId: order.userId }, { items: [] }).catch(() => {});
                       }
                     }
+                    await sendServerGA4Purchase({ cashfreeOrderId: String(cfId) }, String(cfId)).catch(() => {});
                   }
                 }
               } catch (e) {

@@ -8,6 +8,7 @@ import { getProductShippingCharge, getRegionFromState } from '@/lib/utils/shippi
 import { decrementStockForOrder } from '@/lib/utils/stock';
 import { createNotification } from '@/lib/utils/notifications';
 import { syncOrderToShiprocket } from '@/lib/utils/shiprocketSync';
+import { sendServerGA4Purchase } from '@/lib/ga4-server';
 import { NextRequest } from 'next/server';
 
 const appId = process.env.CASHFREE_APP_ID;
@@ -89,6 +90,7 @@ export async function GET(request: NextRequest) {
                     await Cart.deleteOne({ userId: order.userId }).catch(() => {});
                   }
                 }
+                await sendServerGA4Purchase({ cashfreeOrderId: String(cfId) }, String(cfId)).catch(() => {});
               }
             }
           } catch (cfErr) {
@@ -137,6 +139,7 @@ export async function GET(request: NextRequest) {
                         await Cart.deleteOne({ userId: order.userId }).catch(() => {});
                       }
                     }
+                    await sendServerGA4Purchase({ razorpayOrderId: String(rzpId) }, String(rzpId)).catch(() => {});
                   }
                 }
               } catch (rzpErr) {
@@ -165,7 +168,7 @@ export async function GET(request: NextRequest) {
     const orders = await Order.find(query)
       .populate('userId', 'name email phone')
       .populate('vendorId', 'name email')
-      .populate('products.productId', 'title slug price')
+      .populate('products.productId', 'title slug price category')
       .sort({ createdAt: -1 });
 
     return createSuccessResponse({ orders });

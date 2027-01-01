@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useCart } from '@/lib/hooks/useCart';
+import { trackPurchase as trackGA4Purchase, type GA4ItemInput } from '@/lib/analytics';
 import ImageKitUploadWidget from '@/app/components/ImageKitUploadWidget';
 import { Shield, ShieldCheck, ShieldAlert, FileVideo, UploadCloud, CheckCircle2, AlertCircle, Loader2, X, ShoppingBag, ArrowRight, Truck } from 'lucide-react';
 
@@ -20,11 +21,14 @@ type UserOrder = {
   carrier?: string;
   trackingNumber?: string;
   trackingLink?: string;
+  razorpayOrderId?: string;
+  cashfreeOrderId?: string;
   products: Array<{
     productId: {
       _id: string;
       slug?: string;
       title: string;
+      category?: string;
       price: number;
     };
     quantity: number;
@@ -54,6 +58,7 @@ function OrdersPageContent() {
   const [isLoading, setIsLoading] = useState(true);
 
   const isConfirmed = searchParams.get('confirmed') === 'true' || searchParams.get('payment') === 'success';
+  const confirmedOrderId = (searchParams.get('order_id') || '').trim();
 
   // Claim Form State
   const [activeClaimOrder, setActiveClaimOrder] = useState<UserOrder | null>(null);
@@ -86,6 +91,44 @@ function OrdersPageContent() {
       const fetchedOrders = (ordersRes as { orders: UserOrder[] }).orders ?? [];
       setOrders(fetchedOrders);
       setClaims((claimsRes as { claims: any[] }).claims ?? []);
+
+      // Safety-net GA4 purchase tracking: if checkout handler errored, user returned
+      // from a UPI app switch, or server self-healing confirmed the order, fire GA4
+      // purchase here. Deduplicated via sessionStorage + localStorage by transaction_id.
+      if (isConfirmed && confirmedOrderId && fetchedOrders.length > 0) {
+        const matchedOrders = fetchedOrders.filter(
+          (ord) =>
+            ord.status !== 'cancelled' &&
+            (ord.razorpayOrderId === confirmedOrderId || ord.cashfreeOrderId === confirmedOrderId)
+        );
+        if (matchedOrders.length > 0) {
+          let totalValue = 0;
+          let totalShipping = 0;
+          const items: GA4ItemInput[] = [];
+          for (const ord of matchedOrders) {
+            totalValue += Number(ord.totalAmount) || 0;
+            totalShipping += Number(ord.shippingAmount) || 0;
+            for (const line of ord.products || []) {
+              items.push({
+                item_id: String(line.productId?._id || ''),
+                item_name: String(line.productId?.title || 'Product'),
+                item_category: String(line.productId?.category || 'Aquatic'),
+                price: Number(line.price) || 0,
+                quantity: Math.max(1, Number(line.quantity) || 1),
+              });
+            }
+          }
+          if (totalValue > 0 && items.some((i) => i.item_id)) {
+            trackGA4Purchase({
+              transaction_id: confirmedOrderId,
+              currency: 'INR',
+              value: Math.round(totalValue * 100) / 100,
+              shipping: Math.round(totalShipping * 100) / 100,
+              items,
+            });
+          }
+        }
+      }
 
       // If user came right after payment and list is empty or hasn't synced yet, poll once after 2 seconds
       if (isConfirmed && fetchedOrders.length === 0 && !isRetry) {

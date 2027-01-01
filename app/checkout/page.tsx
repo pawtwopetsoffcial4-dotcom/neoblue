@@ -14,7 +14,7 @@ import { getRegionFromState, checkFreeShippingEligibility } from '@/lib/utils/sh
 import { useMode } from '@/lib/hooks/useMode';
 import { decodeSharedCart, getShareableCartUrl, createShortShareCode, resolveSharedCartCode, buildShareableUrl, type SharedCartItem } from '@/lib/utils/cartShare';
 import { trackInitiateCheckout, event as trackMetaEvent } from '@/lib/fpixel';
-import { trackPurchase as trackGA4Purchase, type GA4ItemInput } from '@/lib/analytics';
+import { trackPurchase as trackGA4Purchase, getGAClientId, type GA4ItemInput } from '@/lib/analytics';
 
 const PENDING_CASHFREE_CHECKOUT_KEY = 'pendingCashfreeCheckout';
 const PENDING_RAZORPAY_CHECKOUT_KEY = 'pendingRazorpayCheckout';
@@ -560,7 +560,7 @@ function CheckoutPageContent() {
         environment?: 'production' | 'sandbox';
       }>('/checkout/create-order', {
         method: 'POST',
-        body: JSON.stringify({ products, address }),
+        body: JSON.stringify({ products, address, gaClientId: getGAClientId() }),
       });
 
       if (!orderData?.orderId) {

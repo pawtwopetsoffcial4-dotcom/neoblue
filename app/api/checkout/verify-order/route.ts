@@ -7,6 +7,7 @@ import Cart from '@/lib/models/Cart';
 import StoreConfig from '@/lib/models/StoreConfig';
 import { decrementStockForOrder } from '@/lib/utils/stock';
 import { createNotification } from '@/lib/utils/notifications';
+import { sendServerGA4Purchase } from '@/lib/ga4-server';
 
 const appId = process.env.CASHFREE_APP_ID;
 const secretKey = process.env.CASHFREE_SECRET_KEY;
@@ -130,6 +131,7 @@ export async function POST(request: NextRequest) {
       }
 
       const orderSummary = await buildOrderSummary({ razorpayOrderId }, razorpayOrderId);
+      await sendServerGA4Purchase({ razorpayOrderId }, razorpayOrderId).catch(() => {});
 
       return NextResponse.json({
         isPaid: true,
@@ -244,6 +246,10 @@ export async function GET(request: NextRequest) {
     const orderSummary = isPaid
       ? await buildOrderSummary({ cashfreeOrderId: orderId }, orderId)
       : null;
+
+    if (isPaid) {
+      await sendServerGA4Purchase({ cashfreeOrderId: orderId }, orderId).catch(() => {});
+    }
 
     return NextResponse.json({
       orderId,

@@ -57,9 +57,25 @@ export async function POST(request: NextRequest) {
       return createErrorResponse('Only users can create checkout orders', 403);
     }
 
-    const { products, address } = await request.json();
+    const { products, address, gaClientId: rawGaClientId } = await request.json();
     if (!products || !Array.isArray(products) || products.length === 0) {
       return createErrorResponse('Please provide products', 400);
+    }
+
+    // Extract GA4 client_id (body first, fallback to _ga cookie) for Measurement Protocol stitching
+    let gaClientId: string | undefined;
+    if (typeof rawGaClientId === 'string' && /^\d+\.\d+$/.test(rawGaClientId.trim())) {
+      gaClientId = rawGaClientId.trim();
+    } else {
+      const cookieHeader = request.headers.get('cookie') || '';
+      const gaMatch = cookieHeader.match(/(?:^|;\s*)_ga=([^;]+)/);
+      if (gaMatch) {
+        const parts = decodeURIComponent(gaMatch[1]).split('.');
+        if (parts.length >= 4) {
+          const cid = `${parts[parts.length - 2]}.${parts[parts.length - 1]}`;
+          if (/^\d+\.\d+$/.test(cid)) gaClientId = cid;
+        }
+      }
     }
 
     const stateName = address?.state || '';
@@ -278,6 +294,7 @@ export async function POST(request: NextRequest) {
           shippingAmount: group.shippingAmount,
           address,
           razorpayOrderId: razorpayOrder.id,
+          ...(gaClientId ? { gaClientId } : {}),
           status: 'pending',
         });
       }
@@ -355,6 +372,7 @@ export async function POST(request: NextRequest) {
         shippingAmount: group.shippingAmount,
         address,
         cashfreeOrderId: orderId,
+        ...(gaClientId ? { gaClientId } : {}),
         status: 'pending',
       });
     }

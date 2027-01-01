@@ -32,6 +32,8 @@ export interface IOrder extends Document {
   shiprocketShipmentId?: string;
   shiprocketSyncStatus?: 'synced' | 'failed';
   shiprocketError?: string;
+  gaClientId?: string;
+  ga4PurchaseSent?: boolean;
   completedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -113,6 +115,11 @@ const orderSchema = new Schema<IOrder>(
       enum: ['synced', 'failed'],
     },
     shiprocketError: String,
+    gaClientId: String,
+    ga4PurchaseSent: {
+      type: Boolean,
+      default: false,
+    },
     completedAt: Date,
   },
   { timestamps: true }

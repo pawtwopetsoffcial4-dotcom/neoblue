@@ -3,11 +3,14 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import Script from 'next/script';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { flushGA4PendingEvents } from '@/lib/analytics';
 
 declare global {
   interface Window {
     dataLayer?: any[];
     gtag?: (...args: any[]) => void;
+    __ga4Configured?: boolean;
+    __ga4PendingEvents?: Array<[string, Record<string, any>]>;
   }
 }
 
@@ -18,8 +21,10 @@ function GoogleAnalyticsTracker({ gaId }: { gaId: string }) {
   useEffect(() => {
     if (!gaId || typeof window === 'undefined' || !window.gtag) return;
     const url = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : '');
-    window.gtag('config', gaId, {
+    // Update page context without re-triggering duplicate page_view (Enhanced Measurement handles SPA history)
+    window.gtag('set', {
       page_path: url,
+      page_location: window.location.origin + url,
     });
   }, [pathname, searchParams, gaId]);
 
@@ -54,14 +59,25 @@ export default function GoogleAnalytics({ initialGaId }: { initialGaId?: string 
     fetchLiveGaId();
   }, [gaId]);
 
-  if (!gaId) return null;
+  useEffect(() => {
+    if (!gaId || typeof window === 'undefined') return;
+    const handleReady = () => flushGA4PendingEvents();
+    window.addEventListener('ga4:ready', handleReady);
+    if (window.__ga4Configured) {
+      flushGA4PendingEvents();
+    }
+    return () => window.removeEventListener('ga4:ready', handleReady);
+  }, [gaId]);
+
+  const safeGaId = gaId.replace(/[^A-Za-z0-9-]/g, '');
+  if (!safeGaId) return null;
 
   return (
     <>
       <Script
         id="google-analytics-gtag"
         strategy="afterInteractive"
-        src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+        src={`https://www.googletagmanager.com/gtag/js?id=${safeGaId}`}
       />
       <Script
         id="google-analytics-init"
@@ -70,15 +86,16 @@ export default function GoogleAnalytics({ initialGaId }: { initialGaId?: string 
           __html: `
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
+            window.gtag = gtag;
             gtag('js', new Date());
-            gtag('config', '${gaId}', {
-              page_path: window.location.pathname,
-            });
+            gtag('config', '${safeGaId}');
+            window.__ga4Configured = true;
+            window.dispatchEvent(new Event('ga4:ready'));
           `,
         }}
       />
       <Suspense fallback={null}>
-        <GoogleAnalyticsTracker gaId={gaId} />
+        <GoogleAnalyticsTracker gaId={safeGaId} />
       </Suspense>
     </>
   );
