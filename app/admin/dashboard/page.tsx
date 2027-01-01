@@ -3,8 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
-import { Plus, Loader2, Trash2, BookOpen, FolderTree, Tags, MessageSquare, Star, Sparkles, Search, Users, ShoppingBag, DollarSign, TrendingUp, ImageIcon, ShoppingCart } from 'lucide-react';
+import { Plus, Loader2, Trash2, BookOpen, FolderTree, Tags, MessageSquare, Star, Sparkles, Search, Users, ShoppingBag, DollarSign, TrendingUp, ImageIcon, ShoppingCart, BarChart3, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import ImageKitUploadWidget from '@/app/components/ImageKitUploadWidget';
+import { formatInr, type SalesReportResponse } from '@/lib/utils/salesReport';
 
 type AdminOrder = { _id: string; totalAmount: number; status: string };
 type AdminUser = { _id: string; role: 'user' | 'vendor' | 'admin' };
@@ -42,6 +43,8 @@ export default function AdminDashboardPage() {
   const [featuredMessage, setFeaturedMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchCategory, setSearchCategory] = useState('All');
+  const [monthlySummary, setMonthlySummary] = useState<SalesReportResponse['thisMonthSummary'] | null>(null);
+  const [monthlyLoading, setMonthlyLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
@@ -109,6 +112,24 @@ export default function AdminDashboardPage() {
     };
 
     loadProducts();
+  }, []);
+
+  useEffect(() => {
+    const loadMonthlySummary = async () => {
+      try {
+        setMonthlyLoading(true);
+        const res = (await apiClient.getSalesReport({ period: 'monthly' })) as any;
+        const report: SalesReportResponse | undefined = res?.data ?? res;
+        if (report?.thisMonthSummary) {
+          setMonthlySummary(report.thisMonthSummary);
+        }
+      } catch {
+        setMonthlySummary(null);
+      } finally {
+        setMonthlyLoading(false);
+      }
+    };
+    loadMonthlySummary();
   }, []);
 
   const handleToggleTrending = async (product: DashboardProduct) => {
@@ -365,6 +386,102 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* This Month's Sales Summary (IST) */}
+      <section className="rounded-3xl bg-white border border-blue-100/80 p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-600 mb-1 flex items-center gap-1.5">
+              <BarChart3 className="h-3.5 w-3.5" /> Monthly Sales Snapshot • IST
+            </p>
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+              {monthlySummary ? `${monthlySummary.monthLabel} Sales Summary` : "This Month's Sales Summary"}
+            </h2>
+          </div>
+          <Link
+            href="/admin/sales-reports?period=monthly"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 text-xs font-black shadow-xs transition-colors w-fit shrink-0"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Open Full Sales Reports
+          </Link>
+        </div>
+
+        {monthlyLoading ? (
+          <div className="py-6 flex items-center gap-2 text-sm text-slate-500">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600" /> Loading IST monthly summary...
+          </div>
+        ) : monthlySummary ? (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-2xl border border-blue-100 bg-blue-50/30 p-4 space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Net Revenue</p>
+                <p className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">
+                  {formatInr(monthlySummary.current.netRevenue)}
+                </p>
+                {monthlySummary.revenueChangePct !== null ? (
+                  <p className={`inline-flex items-center gap-0.5 text-[11px] font-bold ${monthlySummary.revenueChangePct >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    {monthlySummary.revenueChangePct >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                    {monthlySummary.revenueChangePct >= 0 ? '+' : ''}{monthlySummary.revenueChangePct}% vs {monthlySummary.previousLabel} ({formatInr(monthlySummary.previous.netRevenue)})
+                  </p>
+                ) : (
+                  <p className="text-[11px] font-semibold text-slate-500">Prev ({monthlySummary.previousLabel}): {formatInr(monthlySummary.previous.netRevenue)}</p>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/30 p-4 space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Paid Orders</p>
+                <p className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">
+                  {monthlySummary.current.paidOrdersCount}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  Prev ({monthlySummary.previousLabel}): {monthlySummary.previous.paidOrdersCount}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/30 p-4 space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">No. Products</p>
+                <p className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">
+                  {monthlySummary.current.productsCount.toLocaleString('en-IN')}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  AOV: {formatInr(monthlySummary.current.averageOrderValue)} • Ship: {formatInr(monthlySummary.current.paidShipping)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-rose-100 bg-rose-50/30 p-4 space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-rose-700">Cancelled</p>
+                <p className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">
+                  {monthlySummary.current.cancelledCount}
+                </p>
+                <p className="text-[11px] font-bold text-rose-600">
+                  {formatInr(monthlySummary.current.cancelledRevenue)} excluded
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[11px] font-bold text-slate-400 mr-1">Jump to report:</span>
+              {[
+                { label: 'Daily Report', period: 'daily' },
+                { label: 'Weekly Report', period: 'weekly' },
+                { label: 'Monthly Report', period: 'monthly' },
+                { label: 'Yearly Report', period: 'yearly' },
+              ].map((link) => (
+                <Link
+                  key={link.period}
+                  href={`/admin/sales-reports?period=${link.period}`}
+                  className="px-3 py-1.5 rounded-full border border-blue-200 bg-white hover:bg-blue-50 text-xs font-bold text-blue-700 transition-colors"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-slate-400">Unable to load monthly summary right now.</p>
+        )}
+      </section>
 
       {/* Main sections layout: Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

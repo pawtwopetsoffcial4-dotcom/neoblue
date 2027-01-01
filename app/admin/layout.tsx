@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, Users, ClipboardList, LogOut, BookOpen, Menu, X, 
   Package, FileText, Settings, ShoppingCart, UserCog, PackageCheck, 
-  ExternalLink, Sparkles, Truck, ShieldCheck, ChevronRight
+  ExternalLink, Sparkles, Truck, ShieldCheck, ChevronRight, BarChart3
 } from 'lucide-react';
 import { useAuth } from '@/lib/hooks/useAuth';
 
@@ -29,6 +29,7 @@ const navSections: NavSection[] = [
     title: 'Operations & Sales',
     items: [
       { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, employeeAllowed: false },
+      { href: '/admin/sales-reports', label: 'Sales Reports', icon: BarChart3, employeeAllowed: false },
       { href: '/admin/orders', label: 'Orders', icon: ClipboardList, employeeAllowed: true },
       { href: '/admin/fulfillment', label: 'Packing & Dispatch', icon: PackageCheck, employeeAllowed: true },
       { href: '/admin/carts', label: 'Abandoned Carts', icon: ShoppingCart, employeeAllowed: true },

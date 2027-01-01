@@ -213,6 +213,18 @@ export class APIClient {
     return this.request('/admin', { params: { type: 'all' } });
   }
 
+  async getSalesReport(params?: Record<string, string | number | boolean>) {
+    const stringParams: Record<string, string> = {};
+    if (params) {
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null && value !== '') {
+          stringParams[key] = String(value);
+        }
+      }
+    }
+    return this.request('/admin/sales-report', { params: stringParams });
+  }
+
   async promoteUserToAdmin(payload: { email?: string; userId?: string; action?: 'promote' | 'demote' | 'make_employee' | 'remove_employee' | 'make_admin' | 'make_user'; password?: string }) {
     return this.request('/admin/promote', {
       method: 'POST',
